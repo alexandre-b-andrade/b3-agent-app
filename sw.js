@@ -1,6 +1,6 @@
 // Service Worker — B3 Agent PWA
 // Cache somente o app shell (HTML/JS/CSS). Dados são sempre buscados ao vivo.
-const CACHE = "b3agent-v15";
+const CACHE = "b3agent-v16";
 const SHELL = ["./", "./index.html"];
 
 self.addEventListener("install", e => {
@@ -22,7 +22,15 @@ self.addEventListener("fetch", e => {
       url.includes("raw.githubusercontent.com")) {
     return; // deixa o browser tratar normalmente
   }
+  if (e.request.method !== "GET") return;
+  // Rede primeiro: um deploy aparece na próxima abertura. O cache só serve sem conexão.
   e.respondWith(
-    caches.match(e.request).then(cached => cached || fetch(e.request))
+    fetch(e.request).then(resp => {
+      if (resp.ok && url.startsWith(self.location.origin)) {
+        const copy = resp.clone();
+        e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy)));
+      }
+      return resp;
+    }).catch(() => caches.match(e.request))
   );
 });

@@ -105,6 +105,9 @@ nav button svg{width:19px;height:19px}
 .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .section-title{font-size:.8rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 8px}
+/* Reserva espaço antes dos dados chegarem, para o layout não pular */
+#portfolio-content{min-height:150px}#status-content{min-height:96px}#rec-content{min-height:60vh}
+#stale-banner{display:none;background:#fdecea;color:#8e2a1e;border-left:4px solid var(--red);border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:.82rem;line-height:1.5}
 .empty-state{text-align:center;color:var(--muted);font-size:.85rem;padding:30px 0}
 a{color:var(--accent)}
 </style>
@@ -122,6 +125,7 @@ a{color:var(--accent)}
 
     <!-- Dashboard -->
     <div class="page active" id="dash-page">
+      <div id="stale-banner" role="alert"></div>
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
           <div class="card-title" style="margin-bottom:0">Carteira</div>
@@ -446,8 +450,8 @@ function renderPortfolio(state) {
     const sign = pnl >= 0 ? "+" : "";
     const vtot = p.valor_total || (p.qty * p.current_price);
     return `<tr>
-      <td>${p.ticker}</td>
-      <td>${p.qty.toLocaleString("pt-BR")}</td>
+      <td>${escapeHtml(p.ticker)}</td>
+      <td>${(p.qty || 0).toLocaleString("pt-BR")}</td>
       <td>${fmtK(vtot)}</td>
       <td>${fmtK(p.avg_price)}</td>
       <td>${fmtK(p.current_price)}</td>
@@ -476,7 +480,9 @@ function renderPortfolio(state) {
   positions.forEach(p => {
     if (p.stop > 0 && p.current_price > 0) {
       const dist = (p.current_price - p.stop) / p.current_price * 100;
-      if (dist > 0 && dist < 3)
+      if (dist <= 0)
+        el.innerHTML += `<div style="margin-top:6px"><span class="chip chip-red">🔴 ${escapeHtml(p.ticker)} abaixo do stop (${fmtBRL(p.current_price)} ≤ ${fmtBRL(p.stop)})</span></div>`;
+      else if (dist < 3)
         el.innerHTML += `<div style="margin-top:6px"><span class="chip chip-warn">⚠️ ${p.ticker} a ${dist.toFixed(1)}% do stop</span></div>`;
     }
   });
@@ -543,6 +549,36 @@ async function nextRunLabel() {
   return "próximo dia útil 13:00 BRT";
 }
 
+// ── Rodadas perdidas ──────────────────────────────────────
+// Dias de pregão, depois da última rodada, em que o pipeline já deveria ter terminado.
+async function missedRuns(lastRun) {
+  const ymd = d => d.toISOString().slice(0, 10);
+  const feriados = new Set((await getFeriados()).map(f => String(f).slice(0, 10)));
+  const nowBrt = new Date(Date.now() - 3 * 3600 * 1000);   // campos UTC = hora de Brasília
+  // O agendador do GitHub atrasa horas: a rodada de hoje só conta como perdida amanhã
+  const today = ymd(nowBrt);
+  const day = new Date(`${lastRun.slice(0, 10)}T12:00:00Z`);
+  let missed = 0;
+  for (let i = 0; i < 400; i++) {
+    day.setUTCDate(day.getUTCDate() + 1);
+    if (ymd(day) >= today) break;
+    const dow = day.getUTCDay();
+    if (dow >= 1 && dow <= 5 && !feriados.has(ymd(day))) missed++;
+  }
+  return missed;
+}
+
+async function updateStaleBanner(lastRun) {
+  const el = document.getElementById("stale-banner");
+  const missed = lastRun ? await missedRuns(lastRun) : 0;
+  el.style.display = missed ? "block" : "none";
+  if (!missed) return;
+  const [y, m, d] = lastRun.slice(0, 10).split("-");
+  el.innerHTML = `<strong>Dados desatualizados.</strong> Última rodada em ${d}/${m}/${y}: `
+    + `${missed} ${missed === 1 ? "pregão perdido" : "pregões perdidos"}. Preços e recomendações não valem para hoje. `
+    + `<a href="https://github.com/${encodeURI(CFG.ghRepo)}/actions/workflows/daily_run.yml" target="_blank" rel="noopener">Ver o erro</a>`;
+}
+
 // ── Status ────────────────────────────────────────────────
 async function loadStatus() {
   const el = document.getElementById("status-content");
@@ -562,6 +598,8 @@ async function loadStatus() {
     <div>Próxima: <strong>${proxima}</strong></div>
   </div>`;
   document.getElementById("header-status").textContent = "rodada: " + last.slice(0,16).replace("T"," ");
+
+  updateStaleBanner(mem.last_run);
 
   // Verifica se houve nova rodada
   checkNewRun(last, mem);
@@ -671,7 +709,7 @@ function _renderRecommendations(rec) {
       const scColor = sc >= 80 ? "var(--green)" : sc >= 60 ? "var(--warn)" : "var(--red)";
       html += `<div class="card">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-          <span style="font-size:1rem;font-weight:700">${e.ticker}</span>
+          <span style="font-size:1rem;font-weight:700">${escapeHtml(e.ticker)}</span>
           <span class="chip chip-green">COMPRAR</span>
           <span style="margin-left:auto;font-weight:700;font-size:.9rem;color:${scColor}">${sc}</span>
         </div>
@@ -691,11 +729,11 @@ function _renderRecommendations(rec) {
     html += '<div class="section-title">Posições atuais</div>';
     for (const p of positions) {
       const action = p.action || "MANTER";
-      const isExit = action === "VENDER" || action === "ZERAR";
+      const isExit = ["ENCERRAR", "VENDER", "ZERAR", "STOPAR"].includes(action);
       html += `<div class="card">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-          <span style="font-size:1rem;font-weight:700">${p.ticker}</span>
-          <span class="chip ${isExit ? "chip-red" : "chip-green"}">${action}</span>
+          <span style="font-size:1rem;font-weight:700">${escapeHtml(p.ticker)}</span>
+          <span class="chip ${isExit ? "chip-red" : "chip-green"}">${escapeHtml(action)}</span>
           ${p.new_stop ? `<span style="margin-left:auto;font-size:.78rem;color:var(--muted)">Stop → <strong>R$ ${fmtBRL(p.new_stop)}</strong></span>` : ""}
         </div>
         ${p.reason ? `<div style="font-size:.78rem;line-height:1.5">${escapeHtml(String(p.reason))}</div>` : ""}
@@ -772,7 +810,7 @@ function _updateStopHint() {
   const sel = document.getElementById("stop-ticker");
   const hint = document.getElementById("stop-current");
   const pos = (_portfolioState?.positions || []).find(p => p.ticker === sel.value);
-  hint.textContent = pos ? `Stop atual: R$ ${pos.stop.toFixed(2)}  |  Preço: R$ ${pos.current_price.toFixed(2)}` : "";
+  hint.textContent = pos ? `Stop atual: R$ ${fmtBRL(pos.stop)}  |  Preço: R$ ${fmtBRL(pos.current_price)}` : "";
 }
 
 function openStopModal() {
@@ -811,7 +849,7 @@ async function executeStop() {
       }),
     });
     if (putResp.status === 200 || putResp.status === 201) {
-      toast(`✅ Stop ${ticker}: R$ ${oldStop.toFixed(2)} → R$ ${value.toFixed(2)}`);
+      toast(`✅ Stop ${ticker}: R$ ${fmtBRL(oldStop)} → R$ ${fmtBRL(value)}`);
       closeStopModal();
       setTimeout(loadPortfolio, 1000);
       // Dispara workflow para atualizar snapshot no Sheets com o novo stop
