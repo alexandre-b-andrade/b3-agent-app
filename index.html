@@ -3,948 +3,1327 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1a1a2e">
 <title>B3 Agent</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<script>
+// Tema aplicado antes do primeiro desenho da tela, para não piscar
+function applyTheme() {
+  let pref = null;
+  try { pref = localStorage.getItem("b3_theme"); } catch (_) {}
+  const dark = pref === "dark" || (pref !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+applyTheme();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+</script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --navy:#1a1a2e;--blue:#16213e;--accent:#0f3460;
-  --gold:#e2b04a;--green:#2ecc71;--red:#e74c3c;--warn:#f39c12;
-  --bg:#f0f2f5;--card:#fff;--text:#222;--muted:#888;--border:#e0e0e0;
+  color-scheme:light;
+  --navy:#1a1a2e;--gold:#e2b04a;--on-navy:#fff;--on-navy-2:#c3c6d6;
+  --bg:#eef0f4;--card:#fff;--sunken:#f0f2f6;--text:#1c1f2e;--muted:#565c6e;
+  --line:#dde0e7;--ctl-line:#7f8698;--link:#1b4b91;--focus:#2457c5;
+  --btn:#1a1a2e;--on-btn:#fff;
+  --green:#14693b;--green-bg:#e3f4ea;--red:#b0241b;--red-bg:#fdeae8;--warn:#7a4f00;--warn-bg:#fdf1d8;
+  --alarm:#b0241b;--on-alarm:#fff;--track:#d3d7e0;
+  --shadow:0 1px 3px rgba(20,24,45,.10);
   --radius:12px;--safe-bottom:env(safe-area-inset-bottom,0px);
 }
-html,body{height:100%;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text);overflow:hidden}
-#app{display:flex;flex-direction:column;height:100%}
-header{background:var(--navy);color:#fff;padding:14px 16px 10px;display:flex;align-items:center;gap:10px;flex-shrink:0}
-header h1{font-size:1.1rem;font-weight:700;flex:1}
-header span{font-size:.75rem;opacity:.6}
-.pages{flex:1;overflow:hidden;position:relative}
-.page{position:absolute;inset:0;overflow-y:auto;padding:12px;display:none}
+[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0f111b;--card:#1a1d2d;--sunken:#292e43;--text:#e9ebf3;--muted:#a6acbf;
+  --line:#2f3448;--ctl-line:#757c94;--link:#9fc0fb;--focus:#e2b04a;
+  --btn:#34406b;--on-btn:#fff;
+  --green:#6bd69b;--green-bg:#15362a;--red:#ff9a90;--red-bg:#44201f;--warn:#f1bd5b;--warn-bg:#3b2d12;
+  --alarm:#c4372d;--on-alarm:#fff;--track:#3b4159;
+  --shadow:none;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);overflow:hidden}
+body{font:400 .9375rem/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--link)}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+header :focus-visible,nav :focus-visible{outline-color:var(--gold);outline-offset:-3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden]{display:none!important}
+
+/* ── Estrutura ── */
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh}
+header{background:var(--navy);color:var(--on-navy);padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;display:flex;align-items:center;gap:10px;flex:none}
+header .ic{width:24px;height:24px;color:var(--gold)}
+header h1{font-size:1.125rem;font-weight:700;flex:1}
+#header-status{font-size:.8125rem;color:var(--on-navy-2)}
+[data-theme="dark"] header{border-bottom:1px solid var(--line)}
+[data-theme="dark"] nav{border-top:1px solid var(--line)}
+.pages{flex:1;position:relative;min-height:0}
+.page{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:12px;display:none}
 .page.active{display:block}
-nav{display:flex;background:var(--navy);flex-shrink:0;padding-bottom:calc(4px + var(--safe-bottom))}
-nav button{flex:1;background:none;border:none;color:rgba(255,255,255,.5);padding:10px 2px 6px;font-size:.58rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:color .2s}
-nav button.active{color:var(--gold)}
-nav button svg{width:19px;height:19px}
-.card{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
-.card-title{font-size:.7rem;font-weight:600;text-transform:uppercase;color:var(--muted);margin-bottom:8px;letter-spacing:.05em}
-.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:8px;font-size:.85rem;font-weight:600;border:none;cursor:pointer;transition:opacity .15s,transform .1s;text-decoration:none}
-.btn:active{transform:scale(.97)}
-.btn-primary{background:var(--navy);color:#fff}
-.btn-gold{background:var(--gold);color:var(--navy)}
-.btn-ghost{background:transparent;border:1.5px solid var(--border);color:var(--text)}
-.btn:disabled{opacity:.45;pointer-events:none}
-.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.page>*{max-width:640px;margin-left:auto;margin-right:auto}
+nav{display:flex;background:var(--navy);flex:none;padding-bottom:var(--safe-bottom)}
+nav button{flex:1 1 0;min-width:0;min-height:56px;background:none;border:0;border-top:3px solid transparent;color:var(--on-navy-2);padding:5px 0 6px;font-size:.75rem;line-height:1.3;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+nav button.active{color:var(--gold);border-top-color:var(--gold);font-weight:600}
+nav .ic{width:22px;height:22px}
 
-/* ── Portfolio table (7 colunas, sem scroll horizontal) ── */
-.pt{width:100%;font-size:.65rem;border-collapse:collapse;table-layout:fixed}
-.pt th{text-align:right;font-weight:600;color:var(--muted);padding:3px 2px;font-size:.58rem;border-bottom:1px solid var(--border);overflow:hidden;white-space:nowrap}
-.pt th:first-child{text-align:left}
-.pt td{padding:5px 2px;border-bottom:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums;overflow:hidden;white-space:nowrap}
-.pt td:first-child{text-align:left;font-weight:600}
-.pt tr:last-child td{border-bottom:none;font-weight:700;background:#f8f8f8}
-/* larguras fixas para caber em ~340px */
-.pt col.c-ticker{width:16%}.pt col.c-qty{width:12%}.pt col.c-tot{width:17%}
-.pt col.c-ent{width:14%}.pt col.c-cur{width:14%}.pt col.c-stp{width:14%}.pt col.c-pnl{width:13%}
-.up{color:var(--green)}.down{color:var(--red)}.warn{color:var(--warn)}
-.blurred{filter:blur(5px);user-select:none;pointer-events:none}
+/* ── Blocos ── */
+.card{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
+.card h2,.section-title{font-size:1rem;font-weight:700;line-height:1.3}
+.card h2{margin-bottom:8px}
+.section-title{margin:20px 2px 8px}
+.page>div>.section-title{max-width:640px}
+.sub{font-size:.8125rem;color:var(--muted)}
+.up{color:var(--green)}.down{color:var(--red)}
+.num{font-variant-numeric:tabular-nums}
+.empty{text-align:center;color:var(--muted);padding:24px 8px}
+.empty strong{display:block;color:var(--text);font-size:1rem;margin-bottom:4px}
+.empty .btn{margin-top:14px}
+.notice{display:flex;gap:10px;border-radius:10px;padding:12px;margin-bottom:12px;font-size:.875rem;line-height:1.45}
+.notice .ic{margin-top:1px}
+.notice-red{background:var(--red-bg);color:var(--red)}
+.notice-warn{background:var(--warn-bg);color:var(--warn)}
+.notice a,.notice button{color:inherit;font-weight:600;text-decoration:underline;background:none;border:0;padding:12px 0;margin:-4px 0 -10px;display:inline-block;cursor:pointer;min-height:44px}
+.notice-in{margin:12px 0 0;padding:8px 10px}
+.chip{display:inline-flex;min-width:0;align-items:center;gap:4px;padding:2px 9px;border-radius:20px;font-size:.75rem;font-weight:600;line-height:1.5;background:var(--sunken);color:var(--muted)}
+.chip .ic{width:14px;height:14px;stroke-width:2.5}
+.chip-green{background:var(--green-bg);color:var(--green)}
+.chip-red{background:var(--red-bg);color:var(--red)}
+.chip-warn{background:var(--warn-bg);color:var(--warn)}
 
-/* ── Status chips ── */
-.chip{display:inline-block;padding:2px 8px;border-radius:20px;font-size:.7rem;font-weight:600}
-.chip-green{background:#e8f8f0;color:#1a7a45}
-.chip-red{background:#fdecea;color:#c0392b}
-.chip-warn{background:#fef5e4;color:#9a6a00}
+/* ── Botões ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 16px;border-radius:10px;font-size:.9375rem;font-weight:600;border:1px solid transparent;cursor:pointer;text-decoration:none;line-height:1.2}
+.btn-primary{background:var(--btn);color:var(--on-btn)}
+.btn-gold{background:var(--gold);color:#1a1a2e}
+.btn-ghost{background:transparent;border-color:var(--ctl-line);color:var(--text)}
+.btn:active,.seg>*:active{opacity:.75}
+.btn:disabled{opacity:.6;cursor:default}
+.btn-block{width:100%}
+.btn-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.icon-btn{width:44px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:10px;background:none;color:inherit;cursor:pointer}
+/* Grupo segmentado: ações da tela, filtros e tema */
+.seg{display:flex;border:1px solid var(--ctl-line);border-radius:10px;overflow:hidden}
+.seg>*{flex:1 1 auto;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding:4px;background:none;border:0;border-left:1px solid var(--line);color:var(--text);font-size:.875rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.seg>:first-child{border-left:0}
+.seg .ic{width:18px;height:18px}
+.seg>:focus-visible{outline-offset:-3px;border-radius:9px}
+.seg [aria-pressed="true"],.seg [aria-expanded="true"]{background:var(--btn);color:var(--on-btn)}
+.spinner{display:inline-block;width:18px;height:18px;flex:none;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 
-/* ── Rec cards ── */
-.rec-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:.78rem;color:var(--muted);margin-bottom:8px}
-.rec-grid strong{color:var(--text)}
+/* ── Carteira ── */
+.sum-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.sum-total{font-size:1.75rem;font-weight:700;line-height:1.2;letter-spacing:-.01em}
+.corner{margin:-6px -8px 0 0}
+.sum-split{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:12px 0;padding-top:12px;border-top:1px solid var(--line)}
+dl>div>dt{font-size:.8125rem;color:var(--muted);line-height:1.35}
+dl>div>dd{font-weight:600;font-variant-numeric:tabular-nums;line-height:1.4}
+dl>div>dd.sub{font-weight:400}
+.priv-on .priv{filter:blur(7px);user-select:none;-webkit-user-select:none;pointer-events:none}
+.pos{overflow:hidden}
+.pos-alarm{box-shadow:0 0 0 2px var(--alarm)}
+.pos-strip{display:flex;align-items:center;gap:8px;margin:-14px -14px 12px;padding:9px 14px;font-size:.875rem;font-weight:600;line-height:1.35}
+.pos-strip-red{background:var(--alarm);color:var(--on-alarm)}
+.pos-strip-warn{background:var(--warn-bg);color:var(--warn)}
+.pos-strip-green{background:var(--green-bg);color:var(--green)}
+.pos-head{display:flex;flex-wrap:wrap;overflow-wrap:anywhere;justify-content:space-between;align-items:baseline;gap:8px}
+.pos-head h3{font-size:1.125rem;font-weight:700}
+.pos-pnl{font-weight:600}
+.pos-pnl b{font-size:1.125rem;margin-right:6px}
+.range{position:relative;height:6px;border-radius:3px;background:var(--track);margin:14px 7px 8px}
+.range i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--muted)}
+.range b{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--text);box-shadow:0 0 0 2px var(--card)}
+.range-out b{background:var(--red)}
+.range-lbl{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:10px}
+.range-lbl>:nth-child(2){text-align:center}.range-lbl>:nth-child(3){text-align:right}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.span2{grid-column:span 2}
+
+/* ── Status ── */
+.kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.kv:first-child{border-top:0;padding-top:0}
+.kv>:last-child{font-weight:600;text-align:right}
+
+/* ── Recomendações ── */
+.rec-head{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}
+.rec-head h3{font-size:1.125rem;font-weight:700}
+.rec-head .right{margin-left:auto}
+.rec-head .right strong{color:var(--text)}
+.rec-text{margin-top:10px;line-height:1.55;overflow-wrap:anywhere}
+.field{width:100%;min-height:46px;border:1px solid var(--ctl-line);border-radius:10px;padding:9px 12px;font-size:1rem;background:var(--card);color:var(--text)}
+.field::placeholder{color:var(--muted);opacity:1}
+
+/* ── Resultados ── */
+.head-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.head-row:first-child{border-top:0;padding-top:4px}
+.head-row:last-child{padding-bottom:0}
+.head-row strong{display:block}
+.head-row .sub{display:block;line-height:1.4}
+.head-val{font-size:1.5rem;font-weight:700;white-space:nowrap;letter-spacing:-.01em}
+.outs{list-style:none}
+.outs li{display:grid;grid-template-columns:86px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.outs li:last-child{padding-bottom:0}
+.outs .sub{line-height:1.4}
+.outs b{font-size:1.0625rem;font-variant-numeric:tabular-nums}
+.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tbl th{font-size:.8125rem;font-weight:600;color:var(--muted);text-align:right;padding:4px 0 8px 8px;vertical-align:bottom;line-height:1.3}
+.tbl td{text-align:right;padding:10px 0 10px 8px;border-top:1px solid var(--line)}
+.tbl th:first-child,.tbl tbody th{text-align:left;padding-left:0}
+.tbl tbody th{font-size:inherit;color:var(--text);border-top:1px solid var(--line);padding-top:10px;padding-bottom:10px;vertical-align:middle}
+.tbl tr:last-child td,.tbl tbody tr:last-child th{padding-bottom:2px}
+.tr-row{padding:12px 0;border-top:1px solid var(--line)}
+.tr-row:first-child{border-top:0}
+.tr-row:last-child{padding-bottom:2px}
+.tr-top{display:flex;overflow-wrap:anywhere;align-items:center;gap:8px}
+.tr-top b{font-size:1rem}
+.tr-top>:last-child{margin-left:auto;font-weight:700}
+.tr-row p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;margin-top:3px}
 
 /* ── Chat ── */
-#chat-page{display:none;flex-direction:column;padding:0}
+#chat-page{flex-direction:column;padding:0}
 #chat-page.active{display:flex}
+#chat-page>*{width:100%}
 #messages{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
-.msg{max-width:88%;padding:10px 13px;border-radius:14px;font-size:.85rem;line-height:1.5;word-break:break-word}
-.msg-user{background:var(--navy);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
-.msg-bot{background:var(--card);color:var(--text);align-self:flex-start;border-bottom-left-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
-.msg-bot code{background:#f0f0f0;padding:1px 4px;border-radius:4px;font-size:.82em}
-#chat-input-row{padding:10px 12px calc(10px + var(--safe-bottom));background:var(--card);display:flex;gap:8px;border-top:1px solid var(--border);flex-shrink:0}
-#chat-input{flex:1;border:1.5px solid var(--border);border-radius:22px;padding:9px 14px;font-size:.9rem;outline:none;resize:none;height:40px;max-height:100px;overflow-y:auto}
-#chat-input:focus{border-color:var(--accent)}
-#send-btn{width:40px;height:40px;border-radius:50%;background:var(--navy);border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.msg{max-width:88%;padding:10px 14px;border-radius:14px;overflow-wrap:anywhere}
+.msg-user{background:var(--btn);color:var(--on-btn);align-self:flex-end;border-bottom-right-radius:4px}
+.msg-bot{background:var(--card);align-self:flex-start;border-bottom-left-radius:4px;box-shadow:var(--shadow)}
+.msg-bot code{background:var(--sunken);padding:1px 4px;border-radius:4px}
+#chat-input-row{padding:10px 12px;background:var(--card);display:flex;align-items:flex-end;gap:8px;border-top:1px solid var(--line);flex:none;max-width:none}
+#chat-input{flex:1;min-width:0;border:1px solid var(--ctl-line);border-radius:22px;padding:9px 16px;font-size:1rem;line-height:1.5;background:var(--card);resize:none;height:44px;max-height:120px}
+#chat-input::placeholder{color:var(--muted);opacity:1}
+#send-btn{border-radius:50%;background:var(--btn);color:var(--on-btn)}
+#send-btn:disabled{opacity:.5}
 
-/* ── Settings / Info ── */
-.setting-group{margin-bottom:14px}
-.setting-label{font-size:.75rem;font-weight:600;color:var(--muted);margin-bottom:4px;display:block}
-.setting-input{width:100%;border:1.5px solid var(--border);border-radius:8px;padding:10px 12px;font-size:.85rem;outline:none;background:var(--card)}
-.setting-input:focus{border-color:var(--accent)}
-.setting-hint{font-size:.7rem;color:var(--muted);margin-top:3px}
-.info-p{font-size:.82rem;line-height:1.7;color:var(--text)}
-.info-p strong{color:var(--navy)}
-.info-p h4{font-size:.78rem;font-weight:700;text-transform:uppercase;color:var(--muted);letter-spacing:.05em;margin:14px 0 4px}
+/* ── Info ── */
+.setting{margin-bottom:14px}
+.lbl{display:block;font-weight:600;font-size:.875rem;margin-bottom:4px}
+.setting .sub{margin-top:4px}
+.info-p h3{font-size:.9375rem;font-weight:700;margin:16px 0 2px}
+.info-p ol{margin:6px 0 0 20px}
+.info-p li{margin-bottom:4px}
 
-/* ── Stop modal ── */
-.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:100;align-items:flex-end;justify-content:center}
-.overlay.open{display:flex}
-.sheet{background:var(--card);border-radius:20px 20px 0 0;padding:20px 16px calc(20px + var(--safe-bottom));width:100%;max-width:480px}
-.sheet h3{font-size:1rem;margin-bottom:14px}
-.sheet-row{display:flex;gap:10px}
-.sheet-row input{flex:1;border:1.5px solid var(--border);border-radius:8px;padding:10px 12px;font-size:.9rem;outline:none}
-.sheet-row input:focus{border-color:var(--accent)}
+/* ── Janelas ── */
+dialog{border:0;color:var(--text);background:var(--card)}
+dialog::backdrop{background:rgba(8,10,20,.6)}
+.sheet{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:520px;max-height:92dvh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + var(--safe-bottom))}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin:-6px -8px 8px 0}
+.sheet-head h2{font-size:1.125rem}
+.sheet .btn-pair{margin-top:16px}
+.preview{margin-top:4px;min-height:1.5em}
+.form-err{color:var(--red);font-weight:600;font-size:.875rem;margin-top:4px}
+#report-dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none}
+#report-dialog[open]{display:flex;flex-direction:column}
+.viewer-bar{display:flex;align-items:center;gap:8px;background:var(--navy);color:var(--on-navy);padding:calc(6px + env(safe-area-inset-top,0px)) 6px 6px 16px;flex:none}
+.viewer-bar h2{flex:1;font-size:1rem;line-height:1.3}
+.viewer-bar .sub{color:var(--on-navy-2);display:block;font-weight:400}
+.viewer-bar :focus-visible{outline-color:var(--gold);outline-offset:-3px}
+#report-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#report-body iframe{width:100%;height:100%;border:0;background:#fff;color-scheme:light}
 
-/* ── Anteriores dropdown ── */
-#anteriores-select{width:100%;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:.85rem;background:var(--card);color:var(--text);margin-top:8px;cursor:pointer}
-#anteriores-select:focus{border-color:var(--accent);outline:none}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(72px + var(--safe-bottom));margin:0 auto;width:fit-content;max-width:min(480px,calc(100% - 32px));background:#2b2f42;color:#fff;border:1px solid #757c94;padding:11px 16px;border-radius:12px;font-size:.875rem;line-height:1.4;opacity:0;visibility:hidden;transform:translateY(12px);transition:opacity .2s,transform .2s,visibility .2s;pointer-events:none;z-index:200}
+#toast.show{opacity:1;visibility:visible;transform:none}
 
-/* ── Toast ── */
-#toast{position:fixed;bottom:calc(70px + var(--safe-bottom));left:50%;transform:translateX(-50%) translateY(20px);background:#333;color:#fff;padding:9px 18px;border-radius:20px;font-size:.82rem;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:200;white-space:nowrap;max-width:90vw;text-align:center}
-#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-
-/* ── Misc ── */
-.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.section-title{font-size:.8rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 8px}
-/* Reserva espaço antes dos dados chegarem, para o layout não pular */
-#portfolio-content{min-height:150px}#status-content{min-height:96px}#rec-content{min-height:60vh}
-#stale-banner{display:none;background:#fdecea;color:#8e2a1e;border-left:4px solid var(--red);border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:.82rem;line-height:1.5}
-.empty-state{text-align:center;color:var(--muted);font-size:.85rem;padding:30px 0}
-a{color:var(--accent)}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important}
+  .spinner{animation-duration:2.5s}
+}
 </style>
 </head>
 <body>
+
+<!-- Ícones: um só conjunto, traço de 2px -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M22 7l-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16.5 14h.01"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6"/><path d="M4.5 9a8 8 0 0 1 13.2-3L21 10M3 14l3.3 4a8 8 0 0 0 13.2-3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 7.6-8 9-4.8-1.4-8-4.5-8-9V6z"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 4v5h5"/><path d="M3.5 9a9 9 0 1 1-.5 3"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10 5.2A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.5 3.4M6.5 6.6A16.6 16.6 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></symbol>
+</svg>
+
 <div id="app">
 
   <header>
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#e2b04a" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+    <svg class="ic" aria-hidden="true"><use href="#i-trend"/></svg>
     <h1>B3 Agent</h1>
-    <span id="header-status" title="Data da última rodada do pipeline">rodada: —</span>
+    <span id="header-status"></span>
   </header>
 
-  <div class="pages">
+  <main class="pages">
 
-    <!-- Dashboard -->
-    <div class="page active" id="dash-page">
-      <div id="stale-banner" role="alert"></div>
+    <!-- Carteira -->
+    <section class="page active" id="dash-page" aria-label="Carteira">
+      <div class="conn-error" role="alert"></div>
+      <div id="stale-banner" class="stale" role="alert"></div>
+      <div id="portfolio-content"></div>
+
       <div class="card">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-          <div class="card-title" style="margin-bottom:0">Carteira</div>
-          <button class="btn btn-ghost" id="btn-privacy" onclick="togglePrivacy()" style="padding:4px 10px;font-size:.75rem">👁 Ocultar</button>
+        <h2>Executar</h2>
+        <div class="btn-pair">
+          <button class="btn btn-gold" id="btn-rodar" onclick="triggerRodar()"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Rodar agora</button>
+          <button class="btn btn-ghost" id="btn-atualizar" onclick="triggerAtualizar()"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Ler notas</button>
         </div>
-        <div id="portfolio-content"><div class="empty-state">Configure as credenciais em ⚙️</div></div>
-        <div class="btn-row">
-          <button class="btn btn-ghost" onclick="loadPortfolio()">🔄 Atualizar</button>
-          <button class="btn btn-ghost" onclick="openStopModal()">✏️ Stop</button>
-          <button class="btn btn-ghost" onclick="openCashModal()">💵 Cash</button>
-        </div>
+        <p class="sub" style="margin-top:10px"><strong>Rodar agora</strong> gera novas recomendações (cerca de 10 min). <strong>Ler notas</strong> preenche a aba OPERAÇÕES com as notas da Clear; não muda as posições.</p>
       </div>
 
       <div class="card">
-        <div class="card-title">Ações</div>
-        <div class="btn-row">
-          <button class="btn btn-gold" id="btn-rodar" onclick="triggerRodar()">⚡ Rodar agora</button>
-          <button class="btn btn-primary" id="btn-atualizar" onclick="triggerAtualizar()">📋 Processar notas</button>
-        </div>
-        <p style="font-size:.72rem;color:var(--muted);margin-top:8px">Pipeline completo ~10 min.</p>
+        <h2>Status</h2>
+        <div id="status-content"><p class="sub">Sem dados ainda.</p></div>
       </div>
-
-      <div class="card">
-        <div class="card-title">Status</div>
-        <div id="status-content"><div class="empty-state">Carregando…</div></div>
-      </div>
-    </div>
+    </section>
 
     <!-- Recomendações -->
-    <div class="page" id="rec-page">
+    <section class="page" id="rec-page" aria-label="Recomendações">
+      <div class="conn-error" role="alert"></div>
+      <div class="stale"></div>
       <div class="card">
-        <div id="rec-meta"><div style="font-size:.82rem;color:var(--muted)">Carregando…</div></div>
-        <div class="btn-row">
-          <button class="btn btn-ghost" onclick="loadRecommendations()">🔄 Atualizar</button>
-          <a class="btn btn-ghost" id="btn-relatorio" href="#" target="_blank" rel="noopener" style="display:none">📄 Relatório</a>
-          <button class="btn btn-ghost" id="btn-anteriores" onclick="toggleAnteriores()">📂 Anteriores</button>
+        <h2 style="margin-bottom:2px">Recomendações</h2>
+        <p id="rec-meta" class="sub" style="margin-bottom:12px"></p>
+        <div class="seg">
+          <button onclick="refreshMemory(true, this)"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Atualizar</button>
+          <button id="btn-relatorio" onclick="openReport()" hidden><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg>Relatório</button>
+          <button id="btn-anteriores" aria-expanded="false" aria-controls="anteriores-panel" onclick="toggleAnteriores()"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg>Anteriores</button>
         </div>
-        <div id="anteriores-panel" style="display:none">
-          <select id="anteriores-select" onchange="loadHistoricRec(this.value)">
-            <option value="">Selecione uma rodada anterior…</option>
-          </select>
+        <div id="anteriores-panel" style="margin-top:12px" hidden>
+          <label class="sr" for="anteriores-select">Rodada anterior</label>
+          <select id="anteriores-select" class="field" onchange="renderRecView()"></select>
         </div>
       </div>
       <div id="rec-content"></div>
-    </div>
+    </section>
+
+    <!-- Resultados -->
+    <section class="page" id="res-page" aria-label="Resultados">
+      <div class="conn-error" role="alert"></div>
+      <div id="res-content"></div>
+    </section>
 
     <!-- Chat -->
-    <div class="page" id="chat-page">
-      <div id="messages">
-        <div class="msg msg-bot">Olá! Sou o B3 Agent. Pergunte sobre carteira, tickers ou recomendações.</div>
+    <section class="page" id="chat-page" aria-label="Chat">
+      <div id="messages" aria-live="polite">
+        <div class="msg msg-bot">Olá! Pergunte sobre sua carteira, um ticker ou as recomendações da última rodada.</div>
       </div>
       <div id="chat-input-row">
+        <label class="sr" for="chat-input">Mensagem</label>
         <textarea id="chat-input" placeholder="Pergunte sobre sua carteira…" rows="1"
           onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"></textarea>
-        <button id="send-btn" onclick="sendMessage()">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-        </button>
+        <button id="send-btn" class="icon-btn" aria-label="Enviar mensagem" onclick="sendMessage()"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg></button>
       </div>
-    </div>
+    </section>
 
     <!-- Info -->
-    <div class="page" id="info-page">
+    <section class="page" id="info-page" aria-label="Info">
+      <div class="conn-error" role="alert"></div>
       <div class="card">
-        <div class="card-title">O que é o B3 Agent?</div>
-        <div class="info-p">
-          O <strong>B3 Agent</strong> é um sistema pessoal de recomendação de <strong>swing trade</strong> para ações da B3 (Ibovespa). Ele roda automaticamente todos os dias úteis às <strong>13h BRT</strong> e entrega recomendações baseadas em análise técnica, fundamentalista e de notícias.
+        <h2>Conexão</h2>
+        <div class="setting">
+          <label class="lbl" for="cfg-gh-token">Token do GitHub</label>
+          <input type="password" id="cfg-gh-token" class="field" placeholder="ghp_…" autocomplete="off">
+          <p class="sub">No GitHub: Settings, Developer settings, Personal access tokens, Classic. Escopos: repo e workflow.</p>
+        </div>
+        <div class="setting">
+          <label class="lbl" for="cfg-gh-repo">Repositório (dono/nome)</label>
+          <input type="text" id="cfg-gh-repo" class="field" placeholder="alexandre-b-andrade/b3-agent" autocomplete="off" autocapitalize="none" spellcheck="false">
+        </div>
+        <div class="setting">
+          <label class="lbl" for="cfg-anthropic-key">Chave da API Anthropic (só para o chat)</label>
+          <input type="password" id="cfg-anthropic-key" class="field" placeholder="sk-ant-…" autocomplete="off">
+        </div>
+        <button class="btn btn-primary btn-block" onclick="saveSettings()">Salvar</button>
+        <p class="sub" style="margin-top:8px">As credenciais ficam guardadas só neste aparelho.</p>
+      </div>
 
-          <h4>Como funciona</h4>
-          O pipeline executa 10 etapas em sequência:
-          <ol style="margin:6px 0 0 16px;line-height:2">
-            <li>Carrega carteira e estado atual</li>
-            <li>Coleta fontes: 6 feeds RSS, 6 sites scraping, 12 canais YouTube, 4 fontes de mercado (CVM, BACEN, yfinance)</li>
-            <li>Calcula sinais técnicos (RSI, médias, volume)</li>
-            <li>Pontua tickers de 0–100 (técnico 25pts, analistas 25pts, volume 20pts, governança 15pts, memória histórica 15pts)</li>
-            <li>Filtra candidatos e monta contexto</li>
-            <li>Envia para Claude (IA) que gera recomendações</li>
-            <li>Gera relatório HTML e TXT</li>
-            <li>Faz upload para o Google Drive</li>
-            <li>Grava no Excel e atualiza memória</li>
-            <li>Atualiza memória e estado da carteira no repositório</li>
-          </ol>
-
-          <h4>Fontes de dados</h4>
-          6 feeds RSS (InfoMoney, CNN Brasil, Suno, Reuters e outros), scraping de 6 sites financeiros, transcrições de 12 canais YouTube, 4 fontes de mercado: Fatos Relevantes da CVM, dados BACEN, dados de mercado via yfinance (preço, RSI, médias, P/L, P/VP, DY).
-
-          <h4>Carteira reconciliada</h4>
-          Notas de corretagem da Clear são lidas automaticamente do Google Drive e processadas por IA para manter a carteira sempre atualizada.
-
-          <h4>Este app</h4>
-          PWA instalável no Android — sem APK, sem Play Store. Lê dados ao vivo do repositório privado GitHub via API. Credenciais ficam apenas no dispositivo (localStorage).
+      <div class="card">
+        <h2 id="theme-title">Aparência</h2>
+        <div class="seg" role="group" aria-labelledby="theme-title">
+          <button data-theme-opt="system" onclick="setTheme('system')">Sistema</button>
+          <button data-theme-opt="light" onclick="setTheme('light')">Claro</button>
+          <button data-theme-opt="dark" onclick="setTheme('dark')">Escuro</button>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title">Configurações</div>
-        <div class="setting-group">
-          <label class="setting-label">GitHub Token (PAT com repo + workflow)</label>
-          <input type="password" id="cfg-gh-token" class="setting-input" placeholder="ghp_…">
-          <div class="setting-hint">Settings → Developer settings → Personal access tokens → Classic. Escopos: repo, workflow.</div>
-        </div>
-        <div class="setting-group">
-          <label class="setting-label">Repositório GitHub (owner/repo)</label>
-          <input type="text" id="cfg-gh-repo" class="setting-input" placeholder="alexandre-b-andrade/b3-agent">
-        </div>
-        <div class="setting-group">
-          <label class="setting-label">Anthropic API Key (para o chat)</label>
-          <input type="password" id="cfg-anthropic-key" class="setting-input" placeholder="sk-ant-…">
-        </div>
-        <button class="btn btn-primary" style="margin-top:6px" onclick="saveSettings()">💾 Salvar</button>
+        <h2>Notificações</h2>
+        <p>Aviso quando uma nova rodada ficar pronta. Só chega enquanto o app estiver aberto ou em segundo plano.</p>
+        <button class="btn btn-ghost btn-block" id="btn-notif" style="margin-top:12px" onclick="requestNotifPermission()"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>Ativar notificações</button>
+        <p id="notif-status" class="sub" style="margin-top:8px"></p>
       </div>
 
-      <div class="card">
-        <div class="card-title">Notificações</div>
-        <p style="font-size:.82rem;color:var(--muted);margin-bottom:10px">Receba um aviso quando novas recomendações ficarem prontas.</p>
-        <button class="btn btn-ghost" onclick="requestNotifPermission()">🔔 Ativar notificações</button>
-        <div id="notif-status" style="font-size:.72rem;color:var(--muted);margin-top:6px"></div>
+      <div class="card info-p">
+        <h2>Sobre o B3 Agent</h2>
+        <p>Sistema pessoal de recomendações de swing trade para ações da B3. As recomendações são geradas por IA e podem errar: a decisão é sempre sua.</p>
+
+        <h3>O que acontece em cada rodada</h3>
+        <p>Roda nos dias úteis a partir das 13h de Brasília. O GitHub pode atrasar o início.</p>
+        <ol>
+          <li>Lê a carteira na planilha B3_DATABASE, no Google Drive.</li>
+          <li>Coleta notícias, vídeos do YouTube, dados da CVM e do Banco Central, e preços de mercado.</li>
+          <li>Dá a cada ação uma nota de 0 a 100: indicadores técnicos, analistas, volume, governança e histórico.</li>
+          <li>Envia os candidatos ao Claude, que escreve as recomendações.</li>
+          <li>Gera o relatório e atualiza a planilha e os dados que este app lê.</li>
+        </ol>
+
+        <h3>De onde vêm as posições</h3>
+        <p>Da planilha: é nela que você inclui, altera ou encerra uma posição. Pelo app dá para mudar só o stop e o caixa. As notas de corretagem da Clear preenchem apenas a aba OPERAÇÕES; elas não atualizam as posições.</p>
+
+        <h3>Este app</h3>
+        <p>Lê os dados direto do seu repositório privado no GitHub. Para instalar no Android, use "Adicionar à tela inicial" no menu do Chrome.</p>
       </div>
-    </div>
+    </section>
 
-  </div><!-- /pages -->
+  </main>
 
-  <nav>
-    <button class="active" id="nav-dash" onclick="showPage('dash')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-      Dashboard
-    </button>
-    <button id="nav-rec" onclick="showPage('rec')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
-      Recomend.
-    </button>
-    <button id="nav-chat" onclick="showPage('chat')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-      Chat
-    </button>
-    <button id="nav-info" onclick="showPage('info')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-      Info
-    </button>
+  <nav aria-label="Principal">
+    <button class="active" id="nav-dash" aria-current="page" onclick="showPage('dash')"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg>Carteira</button>
+    <button id="nav-rec" aria-label="Recomendações" onclick="showPage('rec')"><svg class="ic" aria-hidden="true"><use href="#i-trend"/></svg>Recomend.</button>
+    <button id="nav-res" onclick="showPage('res')"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg>Resultados</button>
+    <button id="nav-chat" onclick="showPage('chat')"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
+    <button id="nav-info" onclick="showPage('info')"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Info</button>
   </nav>
 
 </div>
 
-<!-- Stop Modal -->
-<div class="overlay" id="stop-overlay" onclick="if(event.target===this)closeStopModal()">
-  <div class="sheet">
-    <h3>✏️ Atualizar Stop</h3>
-    <div class="sheet-row">
-      <select id="stop-ticker" onchange="_updateStopHint()" style="flex:1;border:1.5px solid var(--border);border-radius:8px;padding:10px 12px;font-size:.9rem;outline:none;background:var(--card)"></select>
-      <input type="number" id="stop-value" placeholder="Novo stop (ex: 64.50)" step="0.01">
+<!-- Editar stop -->
+<dialog class="sheet" id="stop-dialog" aria-labelledby="stop-title">
+  <form onsubmit="event.preventDefault();executeStop()">
+    <div class="sheet-head"><h2 id="stop-title">Editar stop</h2>
+      <button type="button" class="icon-btn" aria-label="Fechar" onclick="closeDialog('stop-dialog')"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="setting">
+      <label class="lbl" for="stop-ticker">Posição</label>
+      <select id="stop-ticker" class="field" onchange="updateStopHint()"></select>
+      <p id="stop-current" class="sub"></p>
     </div>
-    <div id="stop-current" style="font-size:.78rem;color:var(--muted);margin-top:6px"></div>
-    <div class="btn-row" style="margin-top:12px">
-      <button class="btn btn-primary" onclick="executeStop()">Atualizar</button>
-      <button class="btn btn-ghost" onclick="closeStopModal()">Cancelar</button>
+    <label class="lbl" for="stop-value">Novo stop (R$)</label>
+    <input type="text" inputmode="decimal" id="stop-value" class="field" placeholder="64,50" autocomplete="off" oninput="updateStopHint()">
+    <p id="stop-preview" class="sub preview"></p>
+    <p id="stop-err" class="form-err" role="alert"></p>
+    <div class="btn-pair">
+      <button type="button" class="btn btn-ghost" onclick="closeDialog('stop-dialog')">Cancelar</button>
+      <button type="submit" class="btn btn-primary" id="stop-save">Salvar stop</button>
     </div>
-  </div>
-</div>
+  </form>
+</dialog>
 
-<!-- Cash Modal -->
-<div class="overlay" id="cash-overlay" onclick="if(event.target===this)closeCashModal()">
-  <div class="sheet">
-    <h3>💵 Atualizar Cash</h3>
-    <div id="cash-current" style="font-size:.78rem;color:var(--muted);margin-bottom:10px"></div>
-    <div class="sheet-row">
-      <input type="number" id="cash-value" placeholder="Novo saldo em caixa (ex: 10000.00)" step="0.01">
+<!-- Editar caixa -->
+<dialog class="sheet" id="cash-dialog" aria-labelledby="cash-title">
+  <form onsubmit="event.preventDefault();executeCash()">
+    <div class="sheet-head"><h2 id="cash-title">Editar caixa</h2>
+      <button type="button" class="icon-btn" aria-label="Fechar" onclick="closeDialog('cash-dialog')"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <p id="cash-current" class="sub" style="margin-bottom:12px"></p>
+    <label class="lbl" for="cash-value">Novo saldo em caixa (R$)</label>
+    <input type="text" inputmode="decimal" id="cash-value" class="field" placeholder="10.000,00" autocomplete="off" oninput="updateCashHint()">
+    <p id="cash-preview" class="sub preview"></p>
+    <p id="cash-err" class="form-err" role="alert"></p>
+    <div class="btn-pair">
+      <button type="button" class="btn btn-ghost" onclick="closeDialog('cash-dialog')">Cancelar</button>
+      <button type="submit" class="btn btn-primary" id="cash-save">Salvar caixa</button>
     </div>
-    <div class="btn-row" style="margin-top:12px">
-      <button class="btn btn-primary" onclick="executeCash()">Atualizar</button>
-      <button class="btn btn-ghost" onclick="closeCashModal()">Cancelar</button>
-    </div>
-  </div>
-</div>
+  </form>
+</dialog>
 
-<div id="toast"></div>
+<!-- Relatório em tela cheia -->
+<dialog id="report-dialog" aria-labelledby="report-title">
+  <div class="viewer-bar">
+    <h2 id="report-title">Relatório <span class="sub" id="report-date"></span></h2>
+    <button class="icon-btn" aria-label="Fechar relatório" onclick="closeDialog('report-dialog')"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+  <div id="report-body"></div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
-// ── Estado global ─────────────────────────────────────────
-let _portfolioState = null;
-let _feriadosCache = null;   // cached feriados_b3.json
-let _anterioresOpen = false;
-let _anterioresHistory = [];  // cached report_history entries
-let _currentReportUrl = "";   // report_url of the currently displayed recommendation
-
-// ── Config ────────────────────────────────────────────────
+// ── Configuração e estado ─────────────────────────────────
 const CFG = {
   get ghToken()     { return localStorage.getItem("b3_gh_token") || ""; },
   get ghRepo()      { return localStorage.getItem("b3_gh_repo") || ""; },
   get anthropicKey(){ return localStorage.getItem("b3_anthropic_key") || ""; },
 };
-let privacyOn = localStorage.getItem("b3_privacy") === "1";
+const FILES = {
+  portfolio: "3. state/portfolio_state.json",
+  memory:    "3. state/agent_memory.json",
+  holidays:  "3. state/feriados_b3.json",
+  forward:   "3. state/forward_test.json",
+};
+const MAX_ALLOC = 20;        // limite da regra: % do capital por posição
+const MIN_SAMPLE = 30;       // operações fechadas para a amostra começar a dizer algo
+const POLL_MS = 5 * 60 * 1000;
 
-// ── Settings ──────────────────────────────────────────────
+let privacyOn = localStorage.getItem("b3_privacy") === "1";
+let _portfolioState = null;
+let _memory = null;
+let _memoryAt = 0;
+let _forward = null;
+let _currentRec = null;      // rodada mostrada na tela de recomendações
+let _reportReq = 0;
+let _tradeFilter = "all";
+let _tradeLimit = 20;
+let _allTickers = false;
+
+// ── Utilidades ────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+const icon = name => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+// Número finito ou null. Vazio, null e texto viram null, nunca zero.
+function num(v) {
+  if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+// Lista vinda do repositório, sem itens nulos ou malformados
+const rows = v => Array.isArray(v) ? v.filter(x => x && typeof x === "object") : [];
+const has = v => v !== null && v > 0;    // preço, stop ou alvo zerado significa "não definido"
+
+function fmt(v, dec = 2) {
+  v = num(v);
+  return v === null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+const fmtBRL = v => fmt(v, 2);
+function fmtSigned(v, dec = 1, unit = "%") {
+  v = num(v);
+  if (v === null) return "—";
+  const zero = Math.abs(v) < 0.5 / 10 ** dec;
+  return (zero ? "" : v > 0 ? "+" : "−") + fmt(Math.abs(v), dec) + unit;
+}
+// Sinal antes do R$, sem centavos a partir de mil para caber na linha
+function money(v) {
+  v = num(v);
+  if (v === null) return "—";
+  return (v < 0 ? "−" : v > 0 ? "+" : "") + "R$ " + fmt(Math.abs(v), Math.abs(v) >= 1000 ? 0 : 2);
+}
+const tone = v => { v = num(v); return v === null || v === 0 ? "" : v > 0 ? "up" : "down"; };
+const plural = (n, one, many) => `${fmt(n, 0)} ${n === 1 ? one : many}`;
+
+// "2026-10-23T16:58:16-03:00" → "23/10/2026 16:58" (hora de Brasília)
+function fmtDate(s, withTime = true) {
+  s = String(s ?? "");
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+  if (!m) return "—";
+  if (m[4] && /(Z|[+-]\d{2}:?\d{2})$/.test(s) && !isNaN(new Date(s))) {
+    const p = {};
+    new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit",
+      day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date(s)).forEach(x => { p[x.type] = x.value; });
+    return `${p.day}/${p.month}/${p.year}` + (withTime ? ` ${p.hour}:${p.minute}` : "");
+  }
+  return `${m[3]}/${m[2]}/${m[1]}` + (withTime && m[4] ? ` ${m[4]}:${m[5]}` : "");
+}
+
+// Aceita "64,50", "64.50", "10.000" e "10.000,50"
+function parseNumber(s) {
+  s = String(s).trim().replace(/^R\$/, "").replace(/\s/g, "");
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+}
+
+// Um aviso por vez: o novo substitui o anterior
+let _toastTimer;
+function toast(msg, dur = 3500) {
+  $("toast").textContent = msg;
+  $("toast").classList.add("show");
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => $("toast").classList.remove("show"), dur);
+}
+
+const emptyCard = inner => `<div class="card"><div class="empty">${inner}</div></div>`;
+const loadingHtml = emptyCard("Carregando…");
+const loadFailedHtml = err => err.kind !== "nocred" ? emptyCard("Não foi possível carregar.")
+  : emptyCard(`<strong>Conecte ao GitHub</strong>Informe o token e o repositório para ver seus dados.<br>
+      <button class="btn btn-primary" onclick="openSettings()">Abrir configurações</button>`);
+
+// Troca o ícone do botão por um indicador enquanto a tarefa roda
+async function busy(btn, fn) {
+  if (!btn) return fn();
+  if (btn.disabled) return;
+  const orig = btn.innerHTML, ic = btn.querySelector(".ic");
+  if (ic) ic.outerHTML = '<span class="spinner" aria-hidden="true"></span>';
+  btn.disabled = true;
+  try { return await fn(); } finally { btn.innerHTML = orig; btn.disabled = false; }
+}
+
+// ── GitHub ────────────────────────────────────────────────
+class RepoError extends Error {
+  constructor(kind, msg) { super(msg); this.kind = kind; }
+}
+
+async function ghFetch(path, opts = {}) {
+  // Codifica cada parte do caminho: "3. state" vira "3.%20state"
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  try {
+    return await fetch(`https://api.github.com/repos/${CFG.ghRepo}${encodedPath}`, {
+      cache: "no-cache",   // o GitHub permite cache de 60 s, que mostraria o valor antigo logo após salvar
+      ...opts,
+      headers: {
+        Authorization: `token ${CFG.ghToken}`,
+        Accept: "application/vnd.github.v3+json",
+        "Content-Type": "application/json",
+        ...(opts.headers || {}),
+      },
+    });
+  } catch (_) {
+    throw new RepoError("network", "Sem conexão com o GitHub. Verifique a internet e tente de novo.");
+  }
+}
+
+function httpError(status, what) {
+  if (status === 401) return new RepoError("auth", "O token do GitHub é inválido ou expirou. Gere um novo e salve em Info.");
+  if (status === 403 || status === 429) return new RepoError("forbidden", "O GitHub recusou o acesso: limite de consultas atingido ou token sem permissão.");
+  if (status === 404) return new RepoError("notfound", `Não encontrei ${what} em ${CFG.ghRepo}. Confira o nome do repositório e se o token tem acesso a ele.`);
+  return new RepoError("other", `O GitHub respondeu com erro ${status}. Tente de novo em alguns minutos.`);
+}
+
+const decodeB64 = b64 => new TextDecoder("utf-8").decode(Uint8Array.from(atob(b64.replace(/\s/g, "")), c => c.charCodeAt(0)));
+const encodeB64 = text => btoa(Array.from(new TextEncoder().encode(text), b => String.fromCharCode(b)).join(""));
+
+// Devolve {text, sha}
+async function readFile(filename) {
+  const name = filename.split("/").pop();
+  let resp = await ghFetch(`/contents/${filename}`);
+  if (!resp.ok) throw httpError(resp.status, name);
+  const meta = await resp.json();
+  if (meta.content) return { text: decodeB64(meta.content), sha: meta.sha };
+  // Acima de 1 MB a API manda o conteúdo vazio; o formato raw vai até 100 MB
+  resp = await ghFetch(`/contents/${filename}`, { headers: { Accept: "application/vnd.github.raw+json" } });
+  if (!resp.ok) throw httpError(resp.status, name);
+  return { text: await resp.text(), sha: meta.sha };
+}
+
+// Uma leitura por arquivo, compartilhada por todas as telas. refresh força nova leitura.
+const _cache = new Map();   // arquivo → {promise, pending}
+function readJsonFromRepo(filename, refresh = false) {
+  if (!CFG.ghRepo || !CFG.ghToken) return Promise.reject(new RepoError("nocred", "Sem credenciais."));
+  const hit = _cache.get(filename);
+  if (hit && (hit.pending || !refresh)) return hit.promise;
+  const entry = { pending: true };
+  _cache.set(filename, entry);
+  entry.promise = (async () => {
+    try {
+      const { text } = await readFile(filename);
+      let data;
+      try { data = JSON.parse(text.replace(/:\s*(NaN|-?Infinity)\b/g, ": null")); }
+      catch (_) { throw new RepoError("other", `O arquivo ${filename.split("/").pop()} está com o conteúdo corrompido.`); }
+      if (_cache.get(filename) === entry) setConnError(filename, null);
+      return data;
+    } catch (err) {
+      if (_cache.get(filename) === entry) {   // senão, é resposta de credenciais antigas
+        // Falta do arquivo de feriados ou de resultados é situação normal, não erro de conexão
+        const optional = err.kind === "notfound" && (filename === FILES.forward || filename === FILES.holidays);
+        setConnError(filename, optional ? null : err);
+        _cache.delete(filename);
+      }
+      throw err;
+    } finally { entry.pending = false; }
+  })();
+  return entry.promise;
+}
+
+// Uma única mensagem no topo da tela, mesmo que várias leituras falhem
+const _connErrors = new Map();
+function setConnError(filename, err) {
+  if (err) _connErrors.set(filename, err); else _connErrors.delete(filename);
+  const order = ["auth", "network", "forbidden", "notfound", "other"];
+  const worst = [..._connErrors.values()].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))[0];
+  const html = !worst ? "" : `<div class="notice notice-red">${icon("alert")}<div>${escapeHtml(worst.message)}<br>`
+    + (["auth", "forbidden", "notfound"].includes(worst.kind)
+      ? '<button onclick="openSettings()">Abrir configurações</button>'
+      : '<button onclick="refreshAll()">Tentar de novo</button>') + "</div></div>";
+  document.querySelectorAll(".conn-error").forEach(el => {
+    if (el.dataset.msg !== html) { el.dataset.msg = html; el.innerHTML = html; }
+  });
+}
+
+// ── Navegação ─────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === `${name}-page`));
+  document.querySelectorAll("nav button").forEach(b => {
+    const on = b.id === `nav-${name}`;
+    b.classList.toggle("active", on);
+    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+  if (name === "info") loadSettingsUI();
+  if (name === "res") loadResults();
+}
+function openSettings() {
+  showPage("info");
+  $(CFG.ghToken && !CFG.ghRepo ? "cfg-gh-repo" : "cfg-gh-token").focus();
+  $("info-page").scrollTop = 0;
+}
+
+// Janelas: o botão voltar do celular fecha a janela em vez de sair do app
+function openDialog(id) {
+  $(id).showModal();
+  history.pushState({ dlg: id }, "");
+}
+function closeDialog(id) { if ($(id).open) $(id).close(); }
+window.addEventListener("popstate", () => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+document.querySelectorAll("dialog").forEach(d => {
+  d.addEventListener("close", () => {
+    if (history.state?.dlg === d.id) history.back();
+    if (d.id === "report-dialog") { _reportReq++; $("report-body").innerHTML = ""; }
+  });
+  // Toque fora do painel fecha
+  d.addEventListener("click", e => {
+    if (e.target === d && d.classList.contains("sheet") && e.clientY < d.getBoundingClientRect().top) d.close();
+  });
+});
+if (history.state?.dlg) history.replaceState(null, "");   // app recarregado com uma janela aberta
+
+// ── Configurações ─────────────────────────────────────────
 function saveSettings() {
-  localStorage.setItem("b3_gh_token",      document.getElementById("cfg-gh-token").value.trim());
-  localStorage.setItem("b3_gh_repo",       document.getElementById("cfg-gh-repo").value.trim());
-  localStorage.setItem("b3_anthropic_key", document.getElementById("cfg-anthropic-key").value.trim());
-  toast("Configurações salvas!");
-  loadPortfolio(); loadStatus(); loadRecommendations();
+  localStorage.setItem("b3_gh_token",      $("cfg-gh-token").value.trim());
+  localStorage.setItem("b3_gh_repo",       $("cfg-gh-repo").value.trim());
+  localStorage.setItem("b3_anthropic_key", $("cfg-anthropic-key").value.trim());
+  _cache.clear(); _connErrors.clear(); setConnError("", null);
+  _portfolioState = _memory = _forward = _currentRec = null;
+  updateStaleBanner();
+  $("header-status").textContent = "";
+  $("status-content").innerHTML = '<p class="sub">Sem dados ainda.</p>';
+  toast("Configurações salvas.");
+  refreshAll();
 }
 
 function loadSettingsUI() {
-  document.getElementById("cfg-gh-token").value      = CFG.ghToken;
-  document.getElementById("cfg-gh-repo").value       = CFG.ghRepo;
-  document.getElementById("cfg-anthropic-key").value = CFG.anthropicKey;
+  $("cfg-gh-token").value      = CFG.ghToken;
+  $("cfg-gh-repo").value       = CFG.ghRepo;
+  $("cfg-anthropic-key").value = CFG.anthropicKey;
+  updateThemeUI();
   updateNotifStatus();
 }
 
-// ── Navigation ────────────────────────────────────────────
-function showPage(name) {
-  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
-  document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
-  document.getElementById(name + "-page").classList.add("active");
-  document.getElementById("nav-" + name).classList.add("active");
-  if (name === "info") loadSettingsUI();
-  if (name === "rec") loadRecommendations();
+function setTheme(pref) {
+  if (pref === "system") localStorage.removeItem("b3_theme"); else localStorage.setItem("b3_theme", pref);
+  applyTheme();
+  updateThemeUI();
+}
+function updateThemeUI() {
+  const pref = localStorage.getItem("b3_theme") || "system";
+  document.querySelectorAll("[data-theme-opt]").forEach(b => b.setAttribute("aria-pressed", b.dataset.themeOpt === pref));
 }
 
-// ── Toast ─────────────────────────────────────────────────
-function toast(msg, dur = 2500) {
-  const el = document.getElementById("toast");
-  el.textContent = msg;
-  el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), dur);
-}
-
-// ── GitHub API helpers ────────────────────────────────────
-async function ghFetch(path, opts = {}) {
-  // Encode each path segment individually so spaces in folder names (e.g. "3. state") become %20
-  const encodedPath = path.split("/").map((seg, i) => i === 0 ? seg : encodeURIComponent(seg)).join("/");
-  const url = `https://api.github.com/repos/${CFG.ghRepo}${encodedPath}`;
-  return fetch(url, {
-    ...opts,
-    headers: {
-      Authorization: `token ${CFG.ghToken}`,
-      Accept: "application/vnd.github.v3+json",
-      "Content-Type": "application/json",
-      ...(opts.headers || {}),
-    },
+// ── Acionar rotinas ───────────────────────────────────────
+function dispatch(workflow, inputs) {
+  return ghFetch(`/actions/workflows/${workflow}/dispatches`, {
+    method: "POST",
+    body: JSON.stringify({ ref: "main", ...(inputs ? { inputs } : {}) }),
   });
 }
 
-async function readJsonFromRepo(filename) {
-  if (!CFG.ghRepo || !CFG.ghToken) return null;
-  const resp = await ghFetch(`/contents/${filename}`);
-  if (!resp.ok) {
-    toast(`Erro ${resp.status} ao ler ${filename} — verifique token/repo em ⓘ`, 5000);
-    return null;
-  }
-  const data = await resp.json();
-  const bytes = Uint8Array.from(atob(data.content.replace(/\n/g, "")), c => c.charCodeAt(0));
-  const text = new TextDecoder("utf-8").decode(bytes).replace(/:\s*NaN/g, ": 0").replace(/:\s*Infinity/g, ": 0");
-  return JSON.parse(text);
+function triggerWorkflow(workflow, btnId, okMsg) {
+  if (!CFG.ghToken || !CFG.ghRepo) { toast("Salve o token e o repositório em Info antes de executar."); return; }
+  return busy($(btnId), async () => {
+    try {
+      const resp = await dispatch(workflow);
+      if (resp.ok) toast(okMsg, 5000);
+      else if (resp.status === 403 || resp.status === 404) toast("O GitHub recusou. Confira o repositório e se o token tem o escopo workflow.", 5000);
+      else toast(httpError(resp.status).message, 5000);
+    } catch (e) { toast(e.message, 5000); }
+  });
 }
+function triggerRodar()    { return triggerWorkflow("daily_run.yml", "btn-rodar", "Rodada iniciada. Fica pronta em cerca de 10 min."); }
+function triggerAtualizar(){ return triggerWorkflow("update_portfolio.yml", "btn-atualizar", "Leitura das notas iniciada."); }
 
-// ── Workflow triggers ─────────────────────────────────────
-async function triggerWorkflow(workflow, label) {
-  if (!CFG.ghToken) { toast("Token não salvo — vá em ⓘ e clique 💾 Salvar"); return; }
-  if (!CFG.ghRepo)  { toast("Repositório não salvo — vá em ⓘ e clique 💾 Salvar"); return; }
-  const btn = document.getElementById(`btn-${label}`);
-  const orig = btn.innerHTML;
-  btn.innerHTML = `<span class="spinner"></span> Acionando…`;
-  btn.disabled = true;
-  try {
-    const resp = await ghFetch(`/actions/workflows/${workflow}/dispatches`, {
-      method: "POST",
-      body: JSON.stringify({ ref: "main" }),
-    });
-    if (resp.status === 204) {
-      toast("✅ Workflow acionado! (~10 min)");
-    } else {
-      toast(`⚠️ Erro ${resp.status}. Verifique o token (escopo workflow).`);
-    }
-  } catch (e) {
-    toast("Falha de rede.");
-  } finally {
-    btn.innerHTML = orig;
-    btn.disabled = false;
-  }
-}
-function triggerRodar()    { triggerWorkflow("daily_run.yml",       "rodar"); }
-function triggerAtualizar(){ triggerWorkflow("update_portfolio.yml","atualizar"); }
-
-// ── Privacy toggle ────────────────────────────────────────
+// ── Carteira ──────────────────────────────────────────────
 function togglePrivacy() {
   privacyOn = !privacyOn;
   localStorage.setItem("b3_privacy", privacyOn ? "1" : "0");
-  document.getElementById("btn-privacy").textContent = privacyOn ? "👁 Mostrar" : "👁 Ocultar";
-  const tbody = document.querySelector(".pt tbody");
-  if (tbody) applyPrivacy(tbody);
+  applyPrivacy();
+}
+function applyPrivacy() {
+  $("portfolio-content").classList.toggle("priv-on", privacyOn);
+  const btn = $("btn-privacy");
+  if (!btn) return;
+  btn.innerHTML = icon(privacyOn ? "eye-off" : "eye");
+  btn.setAttribute("aria-label", privacyOn ? "Mostrar valores" : "Ocultar valores");
 }
 
-function applyPrivacy(tbody) {
-  tbody.querySelectorAll("td:not(:first-child)").forEach(td => {
-    td.classList.toggle("blurred", privacyOn);
+async function loadPortfolio(refresh = false, btn = null) {
+  const el = $("portfolio-content");
+  if (!_portfolioState) el.innerHTML = loadingHtml;
+  await busy(btn, async () => {
+    try { _portfolioState = await readJsonFromRepo(FILES.portfolio, refresh); }
+    // Com dados já na tela, mantém os dados; a mensagem do topo explica a falha
+    catch (e) { if (!_portfolioState) el.innerHTML = loadFailedHtml(e); }
   });
+  if (!_portfolioState) return;
+  renderPortfolio(_portfolioState);
+  updateStaleBanner();
 }
 
-// ── Portfolio ─────────────────────────────────────────────
-async function loadPortfolio() {
-  const el = document.getElementById("portfolio-content");
-  el.innerHTML = '<div class="empty-state">Carregando…</div>';
-  const state = await readJsonFromRepo("3. state/portfolio_state.json");
-  if (!state) {
-    el.innerHTML = '<div class="empty-state">Não foi possível carregar. Verifique as credenciais em ⓘ.</div>';
-    return;
-  }
-  _portfolioState = state;
-  renderPortfolio(state);
-}
+const posValue = p => num(p.valor_total) || (num(p.qty) || 0) * (num(p.current_price) || 0);
 
 function renderPortfolio(state) {
-  const el = document.getElementById("portfolio-content");
-  const positions = state.positions || [];
-  if (!positions.length && !state.cash) {
-    el.innerHTML = '<div class="empty-state">Carteira vazia. Execute "Rodar agora".</div>';
-    return;
+  const positions = rows(state.positions);
+  const cash = num(state.cash);
+  const stocks = positions.reduce((s, p) => s + posValue(p), 0);
+  const total = num(state.total_capital) || stocks + (cash || 0);
+  const list = positions.map(p => positionData(p, total));
+  const pnls = list.map(p => p.pnlBrl).filter(v => v !== null);
+  const pnl = pnls.length ? pnls.reduce((a, b) => a + b, 0) : null;
+
+  const summary = `<div class="card">
+    <div class="sum-top">
+      <div>
+        <h2 class="sub" style="margin:0;font-size:.8125rem;font-weight:400">Patrimônio total</h2>
+        <div class="sum-total num priv">R$ ${fmtBRL(total)}</div>
+        <div class="sub">Dados de ${fmtDate(state.updated_at)}</div>
+      </div>
+      <button class="icon-btn corner" id="btn-privacy" onclick="togglePrivacy()"></button>
+    </div>
+    <dl class="sum-split">
+      <div><dt>Em caixa</dt><dd class="priv">${cash === null ? "—" : "R$ " + fmtBRL(cash)}</dd></div>
+      <div><dt>Em ações</dt><dd class="priv">R$ ${fmtBRL(stocks)}</dd></div>
+      ${pnl === null ? "" : `<div class="span2"><dt>Resultado das posições abertas</dt><dd class="priv ${tone(pnl)}">${money(pnl)}</dd></div>`}
+    </dl>
+    <div class="seg">
+      <button aria-label="Editar stop" onclick="openStopModal()">${icon("shield")}Stop</button>
+      <button aria-label="Editar caixa" onclick="openCashModal()">${icon("cash")}Caixa</button>
+      <button aria-label="Atualizar carteira" onclick="loadPortfolio(true, this)">${icon("refresh")}Atualizar</button>
+    </div>
+  </div>`;
+
+  // Stop rompido primeiro; o resto segue a ordem da planilha
+  list.sort((a, b) => b.breached - a.breached);
+  $("portfolio-content").innerHTML = summary + (list.length
+    ? `<h2 class="section-title">Posições (${list.length})</h2>` + list.map(positionCard).join("")
+    : emptyCard("<strong>Nenhuma posição aberta</strong>As posições são incluídas na planilha e aparecem aqui após a próxima rodada."));
+  applyPrivacy();
+}
+
+function positionData(p, total) {
+  const price = num(p.current_price), entry = num(p.avg_price), qty = num(p.qty), stop = num(p.stop), target = num(p.target);
+  const value = posValue(p);
+  const priced = has(price) && has(entry);
+  return {
+    ticker: p.ticker || "—", price, entry, qty, stop, target, value,
+    pnlPct: num(p.pnl_pct) ?? (priced ? (price / entry - 1) * 100 : null),
+    pnlBrl: num(p.pnl_brl) ?? (priced && qty !== null ? (price - entry) * qty : null),
+    // Pelo valor atual: o campo allocation_pct do arquivo não acompanha o preço nem o caixa
+    alloc: total > 0 && value > 0 ? value / total * 100 : num(p.allocation_pct),
+    toStop: has(price) && has(stop) ? (price - stop) / price * 100 : null,
+    breached: has(price) && has(stop) && price <= stop,
+    hitTarget: has(price) && has(target) && price >= target,
+  };
+}
+
+function positionCard(p) {
+  let strip = "";
+  if (p.breached)
+    strip = `<div class="pos-strip pos-strip-red">${icon("alert")}<span>Stop rompido: preço <span class="priv">${fmtBRL(p.price)}</span>, stop <span class="priv">${fmtBRL(p.stop)}</span></span></div>`;
+  else if (p.hitTarget)
+    strip = `<div class="pos-strip pos-strip-green">${icon("check")}<span>Alvo atingido</span></div>`;
+  else if (p.toStop !== null && p.toStop < 3)
+    strip = `<div class="pos-strip pos-strip-warn">${icon("alert")}<span>Perto do stop: falta <span class="priv">${fmt(p.toStop, 1)}%</span></span></div>`;
+
+  let bar = "";
+  if (has(p.price) && has(p.stop) && has(p.target) && p.target > p.stop) {
+    const at = Math.min(100, Math.max(0, (p.price - p.stop) / (p.target - p.stop) * 100)).toFixed(1);
+    bar = `<div class="range priv ${p.breached ? "range-out" : ""}" aria-hidden="true"><i style="width:${at}%"></i><b style="left:${at}%"></b></div>`;
   }
-
-  let rows = positions.map(p => {
-    const pnl = p.pnl_pct || 0;
-    const cls = pnl >= 0 ? "up" : "down";
-    const sign = pnl >= 0 ? "+" : "";
-    const vtot = p.valor_total || (p.qty * p.current_price);
-    return `<tr>
-      <td>${escapeHtml(p.ticker)}</td>
-      <td>${(p.qty || 0).toLocaleString("pt-BR")}</td>
-      <td>${fmtK(vtot)}</td>
-      <td>${fmtK(p.avg_price)}</td>
-      <td>${fmtK(p.current_price)}</td>
-      <td>${fmtK(p.stop)}</td>
-      <td class="${cls}">${sign}${pnl.toFixed(1)}%</td>
-    </tr>`;
-  }).join("");
-
-  const cash  = state.cash || 0;
-  const total = state.total_capital || 0;
-  rows += `<tr><td>CASH</td><td></td><td>${fmtK(cash)}</td><td></td><td></td><td></td><td></td></tr>`;
-  rows += `<tr><td>TOTAL</td><td></td><td>${fmtK(total)}</td><td></td><td></td><td></td><td></td></tr>`;
-
-  el.innerHTML = `<table class="pt">
-    <colgroup>
-      <col class="c-ticker"><col class="c-qty"><col class="c-tot">
-      <col class="c-ent"><col class="c-cur"><col class="c-stp"><col class="c-pnl">
-    </colgroup>
-    <thead><tr><th>Ticker</th><th>Qtd</th><th>Total</th><th>Ent.</th><th>Atual</th><th>Stop</th><th>P&amp;L%</th></tr></thead>
-    <tbody>${rows}</tbody>
-  </table>`;
-
-  const tbody = el.querySelector("tbody");
-  if (privacyOn) applyPrivacy(tbody);
-
-  positions.forEach(p => {
-    if (p.stop > 0 && p.current_price > 0) {
-      const dist = (p.current_price - p.stop) / p.current_price * 100;
-      if (dist <= 0)
-        el.innerHTML += `<div style="margin-top:6px"><span class="chip chip-red">🔴 ${escapeHtml(p.ticker)} abaixo do stop (${fmtBRL(p.current_price)} ≤ ${fmtBRL(p.stop)})</span></div>`;
-      else if (dist < 3)
-        el.innerHTML += `<div style="margin-top:6px"><span class="chip chip-warn">⚠️ ${p.ticker} a ${dist.toFixed(1)}% do stop</span></div>`;
-    }
-  });
-
-  document.getElementById("btn-privacy").textContent = privacyOn ? "👁 Mostrar" : "👁 Ocultar";
+  const fact = (label, value, cls = "") => `<div><dt>${label}</dt><dd class="priv ${cls}">${value}</dd></div>`;
+  return `<article class="card pos ${p.breached ? "pos-alarm" : ""}">
+    ${strip}
+    <div class="pos-head">
+      <h3>${escapeHtml(p.ticker)}</h3>
+      <div class="pos-pnl num priv ${tone(p.pnlPct ?? p.pnlBrl)}"><b>${fmtSigned(p.pnlPct)}</b>${money(p.pnlBrl)}</div>
+    </div>
+    ${bar}
+    <dl class="range-lbl">
+      ${fact("Stop", has(p.stop) ? fmtBRL(p.stop) : "Sem stop")}
+      ${fact("Preço atual", has(p.price) ? fmtBRL(p.price) : "—")}
+      ${fact("Alvo", has(p.target) ? fmtBRL(p.target) : "Sem alvo")}
+    </dl>
+    <dl class="facts">
+      ${fact("Entrada", fmtBRL(p.entry))}
+      ${fact("Até o stop", p.toStop === null ? "—" : (p.toStop < 0 ? "−" : "") + fmt(Math.abs(p.toStop), 1) + "%", p.breached ? "down" : "")}
+      ${fact("Alocação", p.alloc === null ? "—" : fmt(p.alloc, 1) + "%")}
+      ${fact("Quantidade", fmt(p.qty, 0))}
+      <div class="span2"><dt>Total</dt><dd class="priv">${p.value ? "R$ " + fmtBRL(p.value) : "—"}</dd></div>
+    </dl>
+    ${p.alloc !== null && p.alloc > MAX_ALLOC ? `<div class="notice notice-warn notice-in">${icon("info")}<span>Alocação acima do limite de ${MAX_ALLOC}% por posição.</span></div>` : ""}
+  </article>`;
 }
 
-function fmtBRL(v) {
-  if (!v && v !== 0) return "—";
-  return v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-// Formato compacto: sem decimais acima de 100, 2 casas abaixo de 100
-function fmtK(v) {
-  if (!v && v !== 0) return "—";
-  const abs = Math.abs(v);
-  if (abs >= 1000) return v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
-  if (abs >= 100)  return v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
-  return v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-// ── Next business day label (C5) ──────────────────────────
+// ── Calendário do pipeline ────────────────────────────────
 async function getFeriados() {
-  if (_feriadosCache !== null) return _feriadosCache;
   try {
-    const data = await readJsonFromRepo("3. state/feriados_b3.json");
-    _feriadosCache = Array.isArray(data) ? data : (data?.feriados || []);
-  } catch (_) {
-    _feriadosCache = [];
-  }
-  return _feriadosCache;
+    const data = await readJsonFromRepo(FILES.holidays);
+    return new Set((Array.isArray(data) ? data : data?.feriados || []).map(f => String(f).slice(0, 10)));
+  } catch (_) { return new Set(); }
 }
+const ymd = d => d.toISOString().slice(0, 10);
+const nowBrt = () => new Date(Date.now() - 3 * 3600 * 1000);   // campos UTC = hora de Brasília
+const isTradingDay = (d, feriados) => d.getUTCDay() >= 1 && d.getUTCDay() <= 5 && !feriados.has(ymd(d));
 
 async function nextRunLabel() {
   const feriados = await getFeriados();
-  const feriadoSet = new Set(feriados.map(f => typeof f === "string" ? f.slice(0, 10) : ""));
-  // Current datetime in BRT (UTC-3)
-  const nowUtc = new Date();
-  const brtOffset = -3 * 60; // minutes
-  const nowBrt = new Date(nowUtc.getTime() + (brtOffset - nowUtc.getTimezoneOffset()) * 60000);
-
-  const dayNames = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-
-  // Start from today; if it's before 13:00 BRT today and today is a weekday, use today
-  let candidate = new Date(nowBrt);
-  candidate.setHours(13, 0, 0, 0);
-
-  // If current time is at or past 13:00 BRT today, advance to next day
-  if (nowBrt >= candidate) {
-    candidate.setDate(candidate.getDate() + 1);
-  }
-
-  // Find next weekday (Mon=1 … Fri=5) that is not a holiday
-  for (let i = 0; i < 14; i++) {
-    const dow = candidate.getDay(); // 0=Sun,6=Sat
-    const dateStr = candidate.toISOString().slice(0, 10);
-    if (dow >= 1 && dow <= 5 && !feriadoSet.has(dateStr)) {
-      const y = candidate.getFullYear();
-      const m = String(candidate.getMonth() + 1).padStart(2, "0");
-      const d = String(candidate.getDate()).padStart(2, "0");
-      return `${y}-${m}-${d} (${dayNames[dow]}) 13:00 BRT`;
-    }
-    candidate.setDate(candidate.getDate() + 1);
-  }
-  return "próximo dia útil 13:00 BRT";
+  const day = nowBrt();
+  if (day.getUTCHours() >= 13) day.setUTCDate(day.getUTCDate() + 1);
+  for (let i = 0; i < 14 && !isTradingDay(day, feriados); i++) day.setUTCDate(day.getUTCDate() + 1);
+  const names = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  return `${names[day.getUTCDay()]}, ${fmtDate(ymd(day)).slice(0, 5)}, após 13h`;
 }
 
-// ── Rodadas perdidas ──────────────────────────────────────
-// Dias de pregão, depois da última rodada, em que o pipeline já deveria ter terminado.
+// Dias de pregão, depois da última rodada, em que o pipeline já deveria ter terminado
 async function missedRuns(lastRun) {
-  const ymd = d => d.toISOString().slice(0, 10);
-  const feriados = new Set((await getFeriados()).map(f => String(f).slice(0, 10)));
-  const nowBrt = new Date(Date.now() - 3 * 3600 * 1000);   // campos UTC = hora de Brasília
+  const feriados = await getFeriados();
   // O agendador do GitHub atrasa horas: a rodada de hoje só conta como perdida amanhã
-  const today = ymd(nowBrt);
-  const day = new Date(`${lastRun.slice(0, 10)}T12:00:00Z`);
+  const today = ymd(nowBrt());
+  const day = new Date(`${String(lastRun).slice(0, 10)}T12:00:00Z`);
   let missed = 0;
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < 400 && !isNaN(day); i++) {
     day.setUTCDate(day.getUTCDate() + 1);
     if (ymd(day) >= today) break;
-    const dow = day.getUTCDay();
-    if (dow >= 1 && dow <= 5 && !feriados.has(ymd(day))) missed++;
+    if (isTradingDay(day, feriados)) missed++;
   }
   return missed;
 }
 
-async function updateStaleBanner(lastRun) {
-  const el = document.getElementById("stale-banner");
-  const missed = lastRun ? await missedRuns(lastRun) : 0;
-  el.style.display = missed ? "block" : "none";
-  if (!missed) return;
-  const [y, m, d] = lastRun.slice(0, 10).split("-");
-  el.innerHTML = `<strong>Dados desatualizados.</strong> Última rodada em ${d}/${m}/${y}: `
-    + `${missed} ${missed === 1 ? "pregão perdido" : "pregões perdidos"}. Preços e recomendações não valem para hoje. `
-    + `<a href="https://github.com/${encodeURI(CFG.ghRepo)}/actions/workflows/daily_run.yml" target="_blank" rel="noopener">Ver o erro</a>`;
+// Preços e recomendações envelhecem separados: quando a etapa de IA falha, só os preços são atualizados
+async function updateStaleBanner() {
+  const pricesAt = _portfolioState?.updated_at, recsAt = _memory?.last_run;
+  const lost = n => `${n} ${n === 1 ? "pregão perdido" : "pregões perdidos"}`;
+  const oldPrices = pricesAt ? await missedRuns(pricesAt) : 0;
+  const oldRecs = recsAt ? await missedRuns(recsAt) : 0;
+  let cls = "", text = "";
+  if (oldPrices && oldRecs) {
+    cls = "notice-red";
+    text = `<strong>Dados desatualizados.</strong> Preços de ${fmtDate(pricesAt, false)} e recomendações de ${fmtDate(recsAt, false)}: ${lost(oldRecs)}. Nenhum dos dois vale para hoje.`;
+  } else if (oldRecs) {
+    cls = "notice-warn";
+    text = `<strong>Recomendações desatualizadas.</strong> ${pricesAt ? `Os preços são de ${fmtDate(pricesAt)}, mas a` : "A"} última rodada com recomendações foi em ${fmtDate(recsAt, false)}: ${lost(oldRecs)}.`;
+  } else if (oldPrices) {
+    cls = "notice-red";
+    text = `<strong>Preços desatualizados.</strong> São de ${fmtDate(pricesAt, false)}: ${lost(oldPrices)}.`;
+  }
+  const html = !text ? "" : `<div class="notice ${cls}">${icon("alert")}<div>${text}<br>`
+    + `<a href="https://github.com/${escapeHtml(encodeURI(CFG.ghRepo))}/actions/workflows/daily_run.yml" target="_blank" rel="noopener">Ver o erro no GitHub</a></div></div>`;
+  document.querySelectorAll(".stale").forEach(el => { el.innerHTML = html; });
 }
 
-// ── Status ────────────────────────────────────────────────
-async function loadStatus() {
-  const el = document.getElementById("status-content");
-  const mem = await readJsonFromRepo("3. state/agent_memory.json");
-  if (!mem) { el.innerHTML = '<div class="empty-state">—</div>'; return; }
-  const last = mem.last_run || "nunca";
-  const cost = mem.month_cost_usd || 0;
-  const supadata = mem.month_supadata_credits || 0;
-  const alert = cost > 10
-    ? `<span class="chip chip-red">Acima do limite!</span>`
-    : `<span class="chip chip-green">OK</span>`;
-  const proxima = await nextRunLabel();
-  el.innerHTML = `<div style="font-size:.82rem;line-height:2">
-    <div>Última rodada: <strong>${last.slice(0,16).replace("T"," ")}</strong></div>
-    <div>Custo mês: <strong>US$ ${cost.toFixed(4)}</strong> ${alert}</div>
-    <div>Supadata mês: <strong>${supadata} créditos</strong></div>
-    <div>Próxima: <strong>${proxima}</strong></div>
-  </div>`;
-  document.getElementById("header-status").textContent = "rodada: " + last.slice(0,16).replace("T"," ");
-
-  updateStaleBanner(mem.last_run);
-
-  // Verifica se houve nova rodada
-  checkNewRun(last, mem);
-}
-
-// ── Recomendações ─────────────────────────────────────────
-async function loadRecommendations() {
-  const metaEl = document.getElementById("rec-meta");
-  document.getElementById("rec-content").innerHTML = "";
-  metaEl.innerHTML = '<div style="font-size:.82rem;color:var(--muted)">Carregando…</div>';
-  const mem = await readJsonFromRepo("3. state/agent_memory.json");
-  if (!mem || !mem.last_recommendations) {
-    metaEl.innerHTML = '<div style="font-size:.82rem;color:var(--muted)">Nenhuma rodada com o novo código ainda.</div>';
-    document.getElementById("rec-content").innerHTML = '<div class="empty-state">Execute "⚡ Rodar agora" no Dashboard.</div>';
-    return;
-  }
-  _renderRecommendations(mem.last_recommendations);
-}
-
-// ── Anteriores dropdown (C6) ──────────────────────────────
-async function toggleAnteriores() {
-  const panel = document.getElementById("anteriores-panel");
-  _anterioresOpen = !_anterioresOpen;
-  const btn = document.getElementById("btn-anteriores");
-
-  if (!_anterioresOpen) {
-    panel.style.display = "none";
-    btn.textContent = "📂 Anteriores";
-    // Restore current recommendations
-    loadRecommendations();
-    return;
-  }
-
-  btn.textContent = "📂 Fechar";
-  panel.style.display = "block";
-
-  // Use cached history if already loaded
-  if (_anterioresHistory.length) {
-    _populateAnteriorSelect(_anterioresHistory);
-    return;
-  }
-
-  const sel = document.getElementById("anteriores-select");
-  sel.innerHTML = '<option value="">Carregando…</option>';
-  sel.disabled = true;
-
-  try {
-    const mem = await readJsonFromRepo("3. state/agent_memory.json");
-    const history = (mem?.report_history || []).slice().reverse(); // newest first
-    _anterioresHistory = history;
-    _populateAnteriorSelect(history);
-  } catch {
-    sel.innerHTML = '<option value="">Erro ao carregar histórico</option>';
-    sel.disabled = false;
-  }
-}
-
-function _populateAnteriorSelect(history) {
-  const sel = document.getElementById("anteriores-select");
-  sel.disabled = false;
-  if (!history.length) {
-    sel.innerHTML = '<option value="">Nenhuma rodada anterior disponível</option>';
-    return;
-  }
-  sel.innerHTML = '<option value="">Selecione uma rodada anterior…</option>';
-  history.forEach((entry, i) => {
-    const ts = (entry.run_timestamp || "").slice(0, 16).replace("T", " ");
-    const nEntries = (entry.new_entries || []).length;
-    const nPos = (entry.current_positions || []).length;
-    const label = `${ts}  (${nEntries} entr. · ${nPos} pos.)`;
-    const opt = document.createElement("option");
-    opt.value = i;
-    opt.textContent = label;
-    sel.appendChild(opt);
+// ── Memória do agente: status + recomendações ─────────────
+async function refreshMemory(refresh = false, btn = null) {
+  if (!_memory) { $("rec-meta").textContent = ""; $("rec-content").innerHTML = loadingHtml; }
+  const before = _memory?.last_run;
+  let ok = false;
+  await busy(btn, async () => {
+    try {
+      _memory = await readJsonFromRepo(FILES.memory, refresh);
+      _memoryAt = Date.now();
+      ok = true;
+    } catch (e) { if (!_memory) $("rec-content").innerHTML = loadFailedHtml(e); }
   });
-}
-
-function loadHistoricRec(indexStr) {
-  if (indexStr === "") return;
-  const entry = _anterioresHistory[parseInt(indexStr, 10)];
-  if (!entry) return;
-  _renderRecommendations(entry);
-}
-
-function _renderRecommendations(rec) {
-  const metaEl = document.getElementById("rec-meta");
-  const contentEl = document.getElementById("rec-content");
-  const ts = (rec.run_timestamp || "").slice(0, 16).replace("T", " ");
-  metaEl.innerHTML = `<div style="font-size:.82rem;color:var(--muted)">Rodada: <strong>${ts || "—"}</strong></div>`;
-
-  // Sync the Relatório button to this run's report_url
-  _currentReportUrl = rec.report_url || "";
-  const btnRel = document.getElementById("btn-relatorio");
-  if (_currentReportUrl) {
-    btnRel.href = _currentReportUrl;
-    btnRel.style.display = "";
-  } else {
-    btnRel.style.display = "none";
+  if (!ok) return;
+  // Rodada nova com o app aberto: preços e resultados também mudaram
+  if (before && before !== _memory.last_run) {
+    loadPortfolio(true);
+    if (_forward) loadResults(true);
   }
+  checkNewRun(_memory.last_run, _memory);
+  populateAnteriores();
+  renderRecView();
+  renderStatus(_memory);
+  updateStaleBanner();
+}
 
+async function renderStatus(mem) {
+  const next = await nextRunLabel();
+  const cost = num(mem.month_cost_usd) || 0;
+  const kv = (k, v) => `<div class="kv"><span class="sub">${k}</span><span class="num">${v}</span></div>`;
+  $("header-status").textContent = mem.last_run ? `Rodada ${fmtDate(mem.last_run).replace(/\/\d{4}/, "")}` : "";
+  $("status-content").innerHTML =
+      kv("Última rodada", mem.last_run ? fmtDate(mem.last_run) : "Nunca")
+    + kv("Próxima rodada", next)
+    + kv("Custo de IA no mês", (cost > 10 ? `<span class="chip chip-red">${icon("alert")}Acima do limite</span> ` : "") + `US$ ${fmt(cost, 2)}`)
+    + kv("Créditos Supadata no mês", fmt(num(mem.month_supadata_credits) || 0, 0));
+}
+
+function toggleAnteriores() {
+  const open = $("anteriores-panel").hidden;
+  $("anteriores-panel").hidden = !open;
+  $("btn-anteriores").setAttribute("aria-expanded", open);
+  if (!open) $("anteriores-select").value = "";
+  renderRecView();
+}
+
+function populateAnteriores() {
+  const sel = $("anteriores-select");
+  const keep = sel.value;
+  const history = rows(_memory?.report_history).reverse();   // mais recente primeiro
+  sel.innerHTML = `<option value="">${history.length ? "Escolha uma rodada…" : "Nenhuma rodada anterior"}</option>`
+    + history.map(h => `<option value="${escapeHtml(h.run_timestamp)}">${fmtDate(h.run_timestamp)} (${rows(h.new_entries).length} entr., ${rows(h.current_positions).length} pos.)</option>`).join("");
+  sel.value = keep;
+  if (sel.selectedIndex < 0) sel.value = "";
+}
+
+// Mostra a rodada escolhida em Anteriores ou, sem escolha, a última
+function renderRecView() {
+  if (!_memory) return;
+  const last = _memory.last_recommendations;
+  const ts = $("anteriores-select").value;
+  const old = ts ? rows(_memory.report_history).find(h => h.run_timestamp === ts) : null;
+  if (old || last) return renderRecommendations(old || last, !!old && old.run_timestamp !== last?.run_timestamp);
+  _currentRec = null;
+  $("rec-meta").textContent = "";
+  $("btn-relatorio").hidden = true;
+  $("rec-content").innerHTML = emptyCard('<strong>Nenhuma recomendação ainda</strong>Toque em "Rodar agora" na tela Carteira.');
+}
+
+function actionTone(action) {
+  if (/^(ENCERRAR|VENDER|ZERAR|FECHAR|SAIR|STOP(AR|ADO|ADA)?$)|STOP CR[IÍ]TICO/i.test(action)) return "chip-red";
+  return /^MANTER/i.test(action) ? "chip-green" : "chip-warn";
+}
+
+function renderRecommendations(rec, isOld) {
+  _currentRec = rec;
+  const when = fmtDate(rec.run_timestamp);
+  $("rec-meta").textContent = isOld ? `Rodada anterior: ${when}. Preços daquele dia.` : `Rodada de ${when}`;
+  $("btn-relatorio").hidden = !rec.report_path && !safeUrl(rec.report_url);
+
+  const fact = (label, value, note = "") => `<div><dt>${label}</dt><dd>${value}</dd>${note ? `<dd class="sub">${note}</dd>` : ""}</div>`;
   let html = "";
-  const entries = rec.new_entries || [];
-  if (entries.length) {
-    html += '<div class="section-title">Novas entradas</div>';
-    for (const e of entries) {
-      const sc = Number(e.score) || 0;
-      const scColor = sc >= 80 ? "var(--green)" : sc >= 60 ? "var(--warn)" : "var(--red)";
-      html += `<div class="card">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-          <span style="font-size:1rem;font-weight:700">${escapeHtml(e.ticker)}</span>
-          <span class="chip chip-green">COMPRAR</span>
-          <span style="margin-left:auto;font-weight:700;font-size:.9rem;color:${scColor}">${sc}</span>
-        </div>
-        <div class="rec-grid">
-          <div>Aloc: <strong>${e.allocation_pct ?? "—"}%</strong></div>
-          <div>Lote: <strong>${e.lot_size ?? "—"}</strong></div>
-          <div>Entrada: <strong>R$ ${fmtBRL(e.entry_price)}</strong></div>
-          <div>Stop: <strong>R$ ${fmtBRL(e.stop)}</strong></div>
-          <div style="grid-column:span 2">Alvo: <strong>R$ ${fmtBRL(e.target)}</strong></div>
-        </div>
-        ${e.reason ? `<div style="font-size:.78rem;line-height:1.5">${escapeHtml(String(e.reason))}</div>` : ""}
-      </div>`;
+
+  const entries = rows(rec.new_entries);
+  if (entries.length) html += `<h2 class="section-title">Novas entradas (${entries.length})</h2>`;
+  for (const e of entries) {
+    const entry = num(e.entry_price), stop = num(e.stop), target = num(e.target), alloc = num(e.allocation_pct);
+    const rel = v => has(entry) && has(v) ? fmtSigned((v / entry - 1) * 100) : "";
+    const rr = has(stop) && has(target) && entry > stop ? (target - entry) / (entry - stop) : null;
+    html += `<article class="card">
+      <div class="rec-head">
+        <h3>${escapeHtml(e.ticker || "—")}</h3><span class="chip chip-green">COMPRAR</span>
+        <span class="sub right">Nota <strong style="font-size:1rem">${fmt(e.score, 0)}</strong> de 100</span>
+      </div>
+      ${e.already_open === true ? '<span class="chip" style="margin-top:6px">Já em acompanhamento</span>' : ""}
+      <dl class="facts">
+        ${fact("Entrada", fmtBRL(entry))}
+        ${fact("Stop", fmtBRL(stop), rel(stop))}
+        ${fact("Alvo", fmtBRL(target), rel(target))}
+        ${fact("Quantidade", fmt(e.lot_size, 0))}
+        ${fact("Alocação", alloc === null ? "—" : fmt(alloc, alloc % 1 ? 1 : 0) + "%")}
+        ${fact("Ganho/risco", rr === null ? "—" : fmt(rr, 1) + "×")}
+      </dl>
+      ${e.reason ? `<p class="rec-text">${escapeHtml(e.reason)}</p>` : ""}
+    </article>`;
+  }
+
+  const positions = rows(rec.current_positions);
+  if (positions.length) html += `<h2 class="section-title">Posições atuais (${positions.length})</h2>`;
+  for (const p of positions) {
+    const action = String(p.action || "MANTER").replace(/_/g, " ");
+    html += `<article class="card">
+      <div class="rec-head">
+        <h3>${escapeHtml(p.ticker || "—")}</h3><span class="chip ${actionTone(action)}">${escapeHtml(action)}</span>
+        ${has(num(p.new_stop)) ? `<span class="sub right">Novo stop <strong>R$ ${fmtBRL(p.new_stop)}</strong></span>` : ""}
+      </div>
+      ${p.reason ? `<p class="rec-text">${escapeHtml(p.reason)}</p>` : ""}
+    </article>`;
+  }
+
+  if (rec.macro_summary)
+    html += `<h2 class="section-title">Cenário macro</h2><div class="card"><p class="rec-text" style="margin:0">${escapeHtml(rec.macro_summary)}</p></div>`;
+  $("rec-content").innerHTML = html || emptyCard("Sem recomendações nesta rodada.");
+}
+
+// ── Relatório ─────────────────────────────────────────────
+const safeUrl = u => /^https:\/\//i.test(String(u || "")) ? String(u) : "";
+
+async function openReport() {
+  const rec = _currentRec;
+  if (!rec) return;
+  const link = safeUrl(rec.report_url);
+  if (!rec.report_path) { if (link) window.open(link, "_blank", "noopener"); return; }
+
+  const body = $("report-body"), req = ++_reportReq;
+  $("report-date").textContent = `Rodada de ${fmtDate(rec.run_timestamp)}`;
+  body.innerHTML = '<div class="empty">Carregando relatório…</div>';
+  openDialog("report-dialog");
+  try {
+    const { text } = await readFile(String(rec.report_path));
+    if (req !== _reportReq) return;   // fechado antes de carregar
+    // sandbox vazio: sem scripts. A CSP impede que o relatório busque algo fora do app.
+    const guard = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:"><base target="_blank">'
+      + (/name=["']?viewport/i.test(text) ? "" : '<meta name="viewport" content="width=device-width, initial-scale=1">');
+    const frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "");
+    frame.title = "Relatório da rodada";
+    frame.srcdoc = /<head[^>]*>/i.test(text) ? text.replace(/<head[^>]*>/i, m => m + guard) : guard + text;
+    body.replaceChildren(frame);
+  } catch (e) {
+    if (req !== _reportReq) return;
+    const msg = e.kind === "notfound" ? "O arquivo deste relatório não está mais no repositório." : e.message;
+    body.innerHTML = `<div class="empty"><strong>Não foi possível abrir</strong>${escapeHtml(msg)}<br>`
+      + (link ? `<a class="btn btn-ghost" href="${escapeHtml(link)}" target="_blank" rel="noopener">Abrir pelo link</a>` : "") + "</div>";
+  }
+}
+
+// ── Resultados ────────────────────────────────────────────
+const STATUS = {
+  open:    { label: "Aberta",   cls: "",           icon: "dot",   desc: "Ainda em acompanhamento." },
+  target:  { label: "Alvo",     cls: "chip-green", icon: "check", desc: "O preço chegou ao alvo." },
+  stop:    { label: "Stop",     cls: "chip-red",   icon: "x",     desc: "O preço caiu até o stop." },
+  expired: { label: "Prazo",    cls: "chip-warn",  icon: "clock", desc: "Fechada após 30 pregões sem tocar alvo nem stop." },
+  invalid: { label: "Inválida", cls: "",           icon: "alert", desc: "Entrada registrada com preço que não existiu no mercado (erro antigo). Fora das contas." },
+};
+const statusChip = s => {
+  const d = Object.hasOwn(STATUS, s) ? STATUS[s] : { label: s || "—", cls: "", icon: "dot" };
+  return `<span class="chip ${d.cls}">${icon(d.icon)}${escapeHtml(d.label)}</span>`;
+};
+const pct0 = v => num(v) === null ? "—" : fmt(v, 0) + "%";
+
+async function loadResults(refresh = false, btn = null) {
+  const el = $("res-content");
+  if (!_forward) el.innerHTML = loadingHtml;
+  await busy(btn, async () => {
+    try { _forward = await readJsonFromRepo(FILES.forward, refresh); }
+    catch (e) {
+      if (!_forward) el.innerHTML = e.kind !== "notfound" ? loadFailedHtml(e)
+        : emptyCard(`<strong>Ainda não há resultados</strong>
+            Esta tela é preenchida após a próxima rodada completa. Cada recomendação de compra é seguida até o preço tocar o alvo ou o stop, ou até completar 30 pregões.<br>
+            <button class="btn btn-ghost" onclick="loadResults(true)">${icon("refresh")}Verificar de novo</button>`);
     }
-  }
-  const positions = rec.current_positions || [];
-  if (positions.length) {
-    html += '<div class="section-title">Posições atuais</div>';
-    for (const p of positions) {
-      const action = p.action || "MANTER";
-      const isExit = ["ENCERRAR", "VENDER", "ZERAR", "STOPAR"].includes(action);
-      html += `<div class="card">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-          <span style="font-size:1rem;font-weight:700">${escapeHtml(p.ticker)}</span>
-          <span class="chip ${isExit ? "chip-red" : "chip-green"}">${escapeHtml(action)}</span>
-          ${p.new_stop ? `<span style="margin-left:auto;font-size:.78rem;color:var(--muted)">Stop → <strong>R$ ${fmtBRL(p.new_stop)}</strong></span>` : ""}
-        </div>
-        ${p.reason ? `<div style="font-size:.78rem;line-height:1.5">${escapeHtml(String(p.reason))}</div>` : ""}
-      </div>`;
-    }
-  }
-  if (rec.macro_summary) {
-    html += `<div class="section-title">Análise macro</div>
-    <div class="card"><div style="font-size:.82rem;line-height:1.6">${escapeHtml(String(rec.macro_summary))}</div></div>`;
-  }
-  contentEl.innerHTML = html || '<div class="empty-state">Sem recomendações nesta rodada.</div>';
+  });
+  if (_forward) renderResults(_forward);
+}
+
+function renderResults(data) {
+  const s = data.summary || {}, base = data.baseline;
+  const n = k => num(s[k]) || 0;
+  const closed = n("closed");
+  const head = (title, desc, value, cls = "") => `<div class="head-row"><div><strong>${title}</strong><span class="sub">${desc}</span></div><div class="head-val num ${cls}">${value}</div></div>`;
+  const tickers = rows(data.by_ticker);
+  const shown = _allTickers ? tickers : tickers.slice(0, 8);
+
+  const sample = closed >= MIN_SAMPLE ? "" : `<div class="notice notice-warn">${icon("info")}<div>
+    <strong>Amostra pequena demais para concluir.</strong> ${closed ? "Só " + plural(closed, "operação fechada", "operações fechadas") : "Nenhuma operação fechada"} até agora. Com menos de ${MIN_SAMPLE}, estes números podem ser só sorte ou azar.</div></div>`;
+
+  const compare = !base || !(num(base.closed) > 0) ? "" : `<div class="card">
+      <h2 style="margin-bottom:2px">A IA escolhe melhor que a nota?</h2>
+      <p class="sub" style="margin-bottom:6px">Maior nota: comprar sempre a ação com a nota mais alta, sem passar pela IA.${num(base.closed) < MIN_SAMPLE && closed >= MIN_SAMPLE ? " A amostra dela ainda é pequena." : ""}</p>
+      <table class="tbl"><thead><tr><td style="border:0"></td><th scope="col">IA</th><th scope="col">Maior nota</th></tr></thead><tbody>
+        <tr><th scope="row">Taxa de acerto</th><td>${pct0(s.hit_rate)}</td><td>${pct0(base.hit_rate)}</td></tr>
+        <tr><th scope="row">Retorno médio</th><td class="${tone(s.avg_return)}">${fmtSigned(s.avg_return)}</td><td class="${tone(base.avg_return)}">${fmtSigned(base.avg_return)}</td></tr>
+        <tr><th scope="row">Fechadas</th><td>${fmt(closed, 0)}</td><td>${fmt(base.closed, 0)}</td></tr>
+        <tr><th scope="row">Abertas</th><td>${fmt(n("open"), 0)}</td><td>${fmt(num(base.open) || 0, 0)}</td></tr>
+      </tbody></table></div>`;
+
+  const byTicker = !tickers.length ? "" : `<div class="card">
+      <h2>Por ação</h2>
+      <table class="tbl"><thead><tr><th scope="col">Ação</th><th scope="col">Fechadas</th><th scope="col">Acerto</th><th scope="col">Retorno médio</th></tr></thead>
+      <tbody>${shown.map(t => `<tr><th scope="row">${escapeHtml(t.ticker || "—")}</th><td>${fmt(t.closed, 0)}</td><td>${pct0(t.hit_rate)}</td><td class="${tone(t.avg_return)}">${fmtSigned(t.avg_return)}</td></tr>`).join("")}</tbody></table>
+      ${tickers.length > shown.length ? `<button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="_allTickers=true;renderResults(_forward)">Ver todas (${tickers.length})</button>` : ""}
+    </div>`;
+
+  $("res-content").innerHTML = `${sample}
+    <div class="card">
+      <div class="sum-top"><div><h2 style="margin:0">Resultado das recomendações</h2><p class="sub">Dados de ${fmtDate(data.updated_at)}</p></div>
+        <button class="icon-btn corner" aria-label="Atualizar resultados" onclick="loadResults(true, this)">${icon("refresh")}</button></div>
+      <div style="margin-top:8px">
+        ${head("Taxa de acerto", "Operações fechadas que deram lucro.", pct0(s.hit_rate))}
+        ${head("Retorno médio", "Ganho ou perda média por operação fechada.", fmtSigned(s.avg_return), tone(s.avg_return))}
+        ${head("Contra o Ibovespa", "Diferença média para o índice no mesmo período, em pontos percentuais.", fmtSigned(s.avg_vs_ibov, 1, " p.p."), tone(s.avg_vs_ibov))}
+      </div>
+    </div>
+    ${compare}
+    <div class="card">
+      <h2 style="margin-bottom:2px">Como terminaram</h2>
+      <p class="sub" style="margin-bottom:8px">${plural(n("total"), "recomendação", "recomendações")}, ${plural(closed, "fechada", "fechadas")}.</p>
+      <ul class="outs">${["target", "stop", "expired", "open", "invalid"].filter(k => k !== "invalid" || n(k)).map(k =>
+        `<li><span>${statusChip(k)}</span><span class="sub">${STATUS[k].desc}</span><b>${fmt(n(k), 0)}</b></li>`).join("")}</ul>
+    </div>
+    ${byTicker}
+    <div class="card">
+      <h2>Operações</h2>
+      <div class="seg" role="group" aria-label="Filtrar operações">${[["all", "Todas"], ["open", "Abertas"], ["target", "Alvo"], ["stop", "Stop"], ["expired", "Prazo"]].map(([k, l]) =>
+        `<button data-filter="${k}" onclick="setTradeFilter('${k}')">${l}</button>`).join("")}</div>
+      <div id="trade-list" style="margin-top:4px"></div>
+    </div>`;
+  renderTrades();
+}
+
+function setTradeFilter(f) { _tradeFilter = f; _tradeLimit = 20; renderTrades(); }
+
+function renderTrades() {
+  document.querySelectorAll("[data-filter]").forEach(b => b.setAttribute("aria-pressed", b.dataset.filter === _tradeFilter));
+  const list = rows(_forward?.trades).filter(t => _tradeFilter === "all" || t.status === _tradeFilter);
+  $("trade-list").innerHTML = !list.length ? '<div class="empty">Nenhuma operação neste filtro.</div>'
+    : list.slice(0, _tradeLimit).map(t => {
+        const dead = t.status === "invalid";
+        const ret = dead ? null : num(t.return_pct), ibov = dead ? null : num(t.vs_ibov_pct);
+        // Fechada mostra a saída; aberta mostra os limites que ainda valem
+        const prices = [["Entrada", t.entry], ...(has(num(t.exit_price)) ? [["Saída", t.exit_price]] : [["Stop", t.stop], ["Alvo", t.target]])]
+          .filter(([, v]) => has(num(v))).map(([l, v]) => `${l} ${fmtBRL(v)}`).join(" · ");
+        return `<div class="tr-row num"><div class="tr-top"><b>${escapeHtml(t.ticker || "—")}</b>${statusChip(t.status)}<span class="${tone(ret)}">${fmtSigned(ret)}</span></div>
+          <p class="sub"><span>${fmtDate(t.date, false)}${t.exit_date ? ` a ${fmtDate(t.exit_date, false)}` : ""}</span>${ibov === null ? "" : `<span>${fmtSigned(ibov, 1, " p.p.")} vs. Ibov.</span>`}</p>
+          <p class="sub">${prices}</p></div>`;
+      }).join("")
+      + (list.length > _tradeLimit ? `<button class="btn btn-ghost btn-block" style="margin-top:6px" onclick="_tradeLimit+=30;renderTrades()">Mostrar mais (${list.length - _tradeLimit})</button>` : "");
 }
 
 // ── Notificações ──────────────────────────────────────────
 function checkNewRun(currentRun, mem) {
   if (!currentRun) return;
   const lastKnown = localStorage.getItem("b3_last_known_run") || "";
-  if (!lastKnown) {
-    localStorage.setItem("b3_last_known_run", currentRun);
-    return;
-  }
-  if (currentRun !== lastKnown) {
-    localStorage.setItem("b3_last_known_run", currentRun);
-    // Build richer notification body from memory
-    let body = "✦ Novas recomendações disponíveis!";
-    if (mem?.last_recommendations) {
-      const entries   = (mem.last_recommendations.new_entries || []).length;
-      const positions = (mem.last_recommendations.current_positions || []).length;
-      body = `${entries} nova(s) entrada(s) | ${positions} posição(ões) avaliada(s)`;
-    }
-    notify("B3 Agent", body);
-    loadRecommendations();
-  }
+  if (currentRun === lastKnown) return;
+  localStorage.setItem("b3_last_known_run", currentRun);
+  if (!lastKnown) return;
+  const rec = mem?.last_recommendations;
+  notify("B3 Agent", rec
+    ? `Nova rodada: ${plural(rows(rec.new_entries).length, "nova entrada", "novas entradas")}, ${plural(rows(rec.current_positions).length, "posição avaliada", "posições avaliadas")}.`
+    : "Novas recomendações disponíveis.");
 }
 
-function notify(title, body) {
-  toast(`🔔 ${body}`, 5000);
-  if (!("Notification" in window)) return;
-  if (Notification.permission === "granted") {
-    new Notification(title, { body, icon: "icon.svg" });
-  }
+async function notify(title, body) {
+  toast(body, 5000);
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const opts = { body, icon: "icon-192.png", tag: "b3-run" };
+  try {
+    // O Chrome no Android só aceita notificação pelo service worker
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) await reg.showNotification(title, opts); else new Notification(title, opts);
+  } catch (_) {}
 }
 
-function requestNotifPermission() {
-  if (!("Notification" in window)) {
-    toast("Notificações não suportadas neste browser.");
-    return;
-  }
-  Notification.requestPermission().then(p => {
-    updateNotifStatus();
-    toast(p === "granted" ? "🔔 Notificações ativadas!" : "Notificações bloqueadas pelo browser.");
-  });
-}
+function requestNotifPermission() { Notification.requestPermission().then(updateNotifStatus); }
 
 function updateNotifStatus() {
-  const el = document.getElementById("notif-status");
-  if (!el) return;
-  if (!("Notification" in window)) { el.textContent = "Não suportado neste browser."; return; }
-  const s = { granted: "✅ Ativadas", denied: "❌ Bloqueadas (habilite nas configurações do Android)", default: "⚪ Não solicitadas" };
-  el.textContent = s[Notification.permission] || "";
+  const perm = "Notification" in window ? Notification.permission : "none";
+  $("notif-status").textContent = {
+    none: "Este navegador não oferece notificações.",
+    granted: "Ativadas.",
+    denied: "Bloqueadas. Libere nas configurações do site no navegador.",
+    default: "Ainda não ativadas.",
+  }[perm];
+  $("btn-notif").hidden = perm !== "default";
 }
 
-// Polling a cada 5 min quando app está aberto
-setInterval(async () => {
-  if (!CFG.ghToken || !CFG.ghRepo) return;
-  try {
-    const mem = await readJsonFromRepo("3. state/agent_memory.json");
-    if (mem?.last_run) checkNewRun(mem.last_run, mem);
-  } catch (_) {}
-}, 5 * 60 * 1000);
+// ── Edição de stop e caixa ────────────────────────────────
+// Lê a versão mais nova do arquivo, aplica a mudança, grava e pede a atualização da planilha
+async function commitPortfolio(change) {
+  const { text, sha } = await readFile(FILES.portfolio);
+  const state = JSON.parse(text);
+  const { message, done } = change(state);
+  const resp = await ghFetch(`/contents/${FILES.portfolio}`, {
+    method: "PUT",
+    body: JSON.stringify({ message, content: encodeB64(JSON.stringify(state, null, 2)), sha, branch: "main" }),
+  });
+  if (resp.status === 409) throw new Error("O arquivo mudou enquanto você editava. Tente salvar de novo.");
+  if (!resp.ok) throw httpError(resp.status, "portfolio_state.json");
+  _cache.set(FILES.portfolio, { promise: Promise.resolve(state), pending: false });
+  _portfolioState = state;
+  renderPortfolio(state);
+  let sheet = false;
+  try { sheet = (await dispatch("push_to_sheets.yml", { mode: "snap-only" })).ok; } catch (_) {}
+  return done + (sheet ? " A planilha atualiza em cerca de 1 min." : " A planilha não foi atualizada: confira se o token tem o escopo workflow.");
+}
 
-// ── Stop modal ────────────────────────────────────────────
-function _updateStopHint() {
-  const sel = document.getElementById("stop-ticker");
-  const hint = document.getElementById("stop-current");
-  const pos = (_portfolioState?.positions || []).find(p => p.ticker === sel.value);
-  hint.textContent = pos ? `Stop atual: R$ ${fmtBRL(pos.stop)}  |  Preço: R$ ${fmtBRL(pos.current_price)}` : "";
+async function submitEdit(kind, change) {
+  const err = $(`${kind}-err`), btn = $(`${kind}-save`), label = btn.textContent;
+  if (btn.disabled) return;
+  err.textContent = "";
+  if (!CFG.ghToken || !CFG.ghRepo) { err.textContent = "Salve o token e o repositório em Info."; return; }
+  btn.disabled = true; btn.textContent = "Salvando…";
+  try {
+    const msg = await commitPortfolio(change);
+    closeDialog(`${kind}-dialog`);
+    toast(msg, 6000);
+  } catch (e) {
+    err.textContent = e.message;
+  } finally { btn.disabled = false; btn.textContent = label; }
+}
+
+function updateStopHint() {
+  const pos = rows(_portfolioState?.positions).find(p => p.ticker === $("stop-ticker").value);
+  $("stop-current").textContent = pos ? `Stop atual: R$ ${fmtBRL(pos.stop)}. Preço: R$ ${fmtBRL(pos.current_price)}.` : "";
+  const value = parseNumber($("stop-value").value), price = num(pos?.current_price);
+  $("stop-err").textContent = "";
+  $("stop-preview").textContent = isNaN(value) ? "" : `Novo stop: R$ ${fmtBRL(value)}`
+    + (!has(price) ? "." : value >= price ? ". Atenção: não está abaixo do preço atual." : `, ${fmt((price - value) / price * 100, 1)}% abaixo do preço.`);
 }
 
 function openStopModal() {
-  const sel = document.getElementById("stop-ticker");
-  const positions = (_portfolioState?.positions || []);
-  sel.innerHTML = positions.length
-    ? positions.map(p => `<option value="${p.ticker}">${p.ticker}</option>`).join("")
-    : '<option value="">— carteira não carregada —</option>';
-  document.getElementById("stop-value").value = "";
-  _updateStopHint();
-  document.getElementById("stop-overlay").classList.add("open");
+  const positions = rows(_portfolioState?.positions);
+  if (!positions.length) { toast("Não há posições abertas para editar."); return; }
+  $("stop-ticker").innerHTML = positions.map(p => `<option value="${escapeHtml(p.ticker)}">${escapeHtml(p.ticker)}</option>`).join("");
+  $("stop-value").value = "";
+  updateStopHint();
+  openDialog("stop-dialog");
 }
-function closeStopModal() { document.getElementById("stop-overlay").classList.remove("open"); }
 
-async function executeStop() {
-  const ticker = document.getElementById("stop-ticker").value.trim().toUpperCase();
-  const value  = parseFloat(document.getElementById("stop-value").value.replace(",", "."));
-  if (!ticker || isNaN(value) || value <= 0) { toast("Preencha ticker e valor válido."); return; }
-  if (!CFG.ghToken || !CFG.ghRepo) { toast("Configure credenciais em ⓘ"); return; }
-  try {
-    const metaResp = await ghFetch("/contents/3. state/portfolio_state.json");
-    if (!metaResp.ok) { toast("Erro ao ler portfolio_state.json"); return; }
-    const meta = await metaResp.json();
-    const bytes = Uint8Array.from(atob(meta.content.replace(/\n/g, "")), c => c.charCodeAt(0));
-    const state = JSON.parse(new TextDecoder("utf-8").decode(bytes));
-    const pos = (state.positions || []).find(p => p.ticker === ticker);
-    if (!pos) { toast(`${ticker} não encontrado na carteira.`); return; }
-    const oldStop = pos.stop;
+function executeStop() {
+  const ticker = $("stop-ticker").value;
+  const value = parseNumber($("stop-value").value);
+  if (!ticker || !(value > 0)) { $("stop-err").textContent = "Digite um valor válido, por exemplo 64,50."; return; }
+  return submitEdit("stop", state => {
+    const pos = rows(state.positions).find(p => p.ticker === ticker);
+    if (!pos) throw new Error(`${ticker} não está mais na carteira.`);
+    const old = pos.stop;
     pos.stop = value;
-    const putResp = await ghFetch("/contents/3. state/portfolio_state.json", {
-      method: "PUT",
-      body: JSON.stringify({
-        message: `chore: atualiza stop ${ticker} ${oldStop} → ${value}`,
-        content: btoa(unescape(encodeURIComponent(JSON.stringify(state, null, 2)))),
-        sha: meta.sha, branch: "main",
-      }),
-    });
-    if (putResp.status === 200 || putResp.status === 201) {
-      toast(`✅ Stop ${ticker}: R$ ${fmtBRL(oldStop)} → R$ ${fmtBRL(value)}`);
-      closeStopModal();
-      setTimeout(loadPortfolio, 1000);
-      // Dispara workflow para atualizar snapshot no Sheets com o novo stop
-      ghFetch("/actions/workflows/push_to_sheets.yml/dispatches", {
-        method: "POST",
-        body: JSON.stringify({ ref: "main", inputs: { mode: "snap-only" } }),
-      }).then(r => {
-        if (r && r.status === 204) toast("📊 Atualizando Sheets… (~1 min)");
-        else if (r) toast(`⚠️ Sheets não acionado (token precisa do escopo 'workflow')`);
-      }).catch(() => {});
-    } else {
-      toast(`Erro ${putResp.status} ao salvar.`);
-    }
-  } catch (e) { toast("Erro: " + e.message); }
+    return { message: `chore: atualiza stop ${ticker} ${old} → ${value}`, done: `Stop de ${ticker} salvo: R$ ${fmtBRL(value)}.` };
+  });
 }
 
-// ── Cash modal (C2) ───────────────────────────────────────
+function updateCashHint() {
+  const value = parseNumber($("cash-value").value);
+  $("cash-err").textContent = "";
+  $("cash-preview").textContent = isNaN(value) ? "" : `Novo saldo: R$ ${fmtBRL(value)}`;
+}
+
 function openCashModal() {
-  const current = _portfolioState?.cash;
-  const hint = document.getElementById("cash-current");
-  hint.textContent = current != null
-    ? `Cash atual: R$ ${fmtBRL(current)}`
-    : "Cash atual: não carregado";
-  document.getElementById("cash-value").value = "";
-  document.getElementById("cash-overlay").classList.add("open");
+  $("cash-current").textContent = `Saldo atual: R$ ${fmtBRL(_portfolioState?.cash)}`;
+  $("cash-value").value = "";
+  updateCashHint();
+  openDialog("cash-dialog");
 }
 
-function closeCashModal() { document.getElementById("cash-overlay").classList.remove("open"); }
-
-async function executeCash() {
-  const value = parseFloat(document.getElementById("cash-value").value.replace(",", "."));
-  if (isNaN(value) || value < 0) { toast("Informe um valor válido para o cash."); return; }
-  if (!CFG.ghToken || !CFG.ghRepo) { toast("Configure credenciais em ⓘ"); return; }
-  try {
-    const metaResp = await ghFetch("/contents/3. state/portfolio_state.json");
-    if (!metaResp.ok) { toast("Erro ao ler portfolio_state.json"); return; }
-    const meta = await metaResp.json();
-    const bytes = Uint8Array.from(atob(meta.content.replace(/\n/g, "")), c => c.charCodeAt(0));
-    const state = JSON.parse(new TextDecoder("utf-8").decode(bytes));
-    const oldCash = state.cash || 0;
+function executeCash() {
+  const value = parseNumber($("cash-value").value);
+  if (isNaN(value)) { $("cash-err").textContent = "Digite um valor válido, por exemplo 10.000,00."; return; }
+  return submitEdit("cash", state => {
+    const old = num(state.cash) || 0;
     state.cash = value;
-    // Recalculate total_capital = cash + sum of positions valor_total
-    const posTotal = (state.positions || []).reduce((acc, p) => {
-      return acc + (p.valor_total || (p.qty * (p.current_price || 0)));
-    }, 0);
-    state.total_capital = value + posTotal;
-    const putResp = await ghFetch("/contents/3. state/portfolio_state.json", {
-      method: "PUT",
-      body: JSON.stringify({
-        message: `chore: atualiza cash R$ ${oldCash.toFixed(2)} → R$ ${value.toFixed(2)}`,
-        content: btoa(unescape(encodeURIComponent(JSON.stringify(state, null, 2)))),
-        sha: meta.sha, branch: "main",
-      }),
-    });
-    if (putResp.status === 200 || putResp.status === 201) {
-      toast(`✅ Cash: R$ ${fmtBRL(oldCash)} → R$ ${fmtBRL(value)}`);
-      closeCashModal();
-      setTimeout(loadPortfolio, 1000);
-      // Dispara workflow para atualizar snapshot no Sheets
-      ghFetch("/actions/workflows/push_to_sheets.yml/dispatches", {
-        method: "POST",
-        body: JSON.stringify({ ref: "main", inputs: { mode: "snap-only" } }),
-      }).then(r => {
-        if (r && r.status === 204) toast("📊 Atualizando Sheets… (~1 min)");
-        else if (r) toast(`⚠️ Sheets não acionado (token precisa do escopo 'workflow')`);
-      }).catch(() => {});
-    } else {
-      toast(`Erro ${putResp.status} ao salvar.`);
-    }
-  } catch (e) { toast("Erro: " + e.message); }
+    state.total_capital = value + rows(state.positions).reduce((s, p) => s + posValue(p), 0);
+    return { message: `chore: atualiza cash R$ ${old.toFixed(2)} → R$ ${value.toFixed(2)}`, done: `Caixa salvo: R$ ${fmtBRL(value)}.` };
+  });
 }
 
 // ── Chat ──────────────────────────────────────────────────
 let chatHistory = [];
 
 async function sendMessage() {
-  const input = document.getElementById("chat-input");
-  const text  = input.value.trim();
-  if (!text) return;
-  if (!CFG.anthropicKey) { toast("Configure a Anthropic API Key em ⓘ"); return; }
+  const input = $("chat-input"), sendBtn = $("send-btn");
+  const text = input.value.trim();
+  if (!text || sendBtn.disabled) return;
+  if (!CFG.anthropicKey) { toast("Para usar o chat, salve a chave da Anthropic em Info."); return; }
   input.value = "";
-  input.style.height = "40px";
+  input.style.height = "";
   appendMessage("user", text);
   const typingEl = appendMessage("bot", "…");
-  const sendBtn  = document.getElementById("send-btn");
   sendBtn.disabled = true;
-  let ctx = "";
-  try {
-    const [state, mem] = await Promise.all([
-      readJsonFromRepo("3. state/portfolio_state.json"),
-      readJsonFromRepo("3. state/agent_memory.json"),
-    ]);
-    if (state) ctx += "Carteira: " + JSON.stringify(state).slice(0, 1200);
-    if (mem?.last_recommendations) ctx += " Recomendações: " + JSON.stringify(mem.last_recommendations).slice(0, 1000);
-  } catch (_) {}
+  const [state, mem] = await Promise.all([FILES.portfolio, FILES.memory].map(f => readJsonFromRepo(f).catch(() => null)));
+  let ctx = state ? "Carteira: " + JSON.stringify(state).slice(0, 4000) : "Os dados da carteira não puderam ser carregados; avise se a pergunta depender deles.";
+  if (mem?.last_recommendations) ctx += " Recomendações: " + JSON.stringify(mem.last_recommendations).slice(0, 8000);
   chatHistory.push({ role: "user", content: text });
   try {
     const resp = await fetch("https://api.anthropic.com/v1/messages", {
@@ -959,21 +1338,22 @@ async function sendMessage() {
         model: "claude-sonnet-4-6",
         max_tokens: 800,
         system: `Você é o B3 Agent, assistente pessoal de swing trade para B3. Responda de forma direta e concisa em português. Limite a 350 palavras. ${ctx}`,
-        messages: chatHistory.slice(-8),
+        messages: chatHistory.slice(-7),   // número ímpar: a primeira mensagem enviada é sempre do usuário
       }),
     });
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
-      typingEl.textContent = `Erro ${resp.status}: ${err.error?.message || "Falha na API."}`;
+      typingEl.textContent = resp.status === 401 ? "A chave da Anthropic é inválida. Confira em Info."
+        : `Erro ${resp.status}: ${err.error?.message || "falha na API."}`;
       chatHistory.pop(); return;
     }
     const data = await resp.json();
     const answer = data.content?.[0]?.text || "Sem resposta.";
     typingEl.innerHTML = formatBotMsg(answer);
     chatHistory.push({ role: "assistant", content: answer });
-    if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
+    chatHistory = chatHistory.slice(-20);
   } catch (e) {
-    typingEl.textContent = "Erro de rede: " + e.message;
+    typingEl.textContent = "Sem conexão com a Anthropic. Tente de novo.";
     chatHistory.pop();
   } finally {
     sendBtn.disabled = false;
@@ -984,40 +1364,44 @@ async function sendMessage() {
 function appendMessage(role, text) {
   const el = document.createElement("div");
   el.className = `msg msg-${role}`;
-  el.innerHTML = role === "bot" ? formatBotMsg(text) : escapeHtml(text);
-  document.getElementById("messages").appendChild(el);
+  el.innerHTML = role === "bot" ? formatBotMsg(text) : escapeHtml(text).replace(/\n/g, "<br>");
+  $("messages").appendChild(el);
   scrollChat();
   return el;
 }
 
 function formatBotMsg(text) {
   return escapeHtml(text)
+    .replace(/^#{1,6}\s+(.+)$/gm, "<strong>$1</strong>")
+    .replace(/^[ \t]*[-*][ \t]+/gm, "• ")
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\*(.+?)\*/g, "<em>$1</em>")
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\n/g, "<br>");
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-}
+function scrollChat() { $("messages").scrollTop = $("messages").scrollHeight; }
 
-function scrollChat() {
-  const el = document.getElementById("messages");
-  el.scrollTop = el.scrollHeight;
-}
-
-document.getElementById("chat-input").addEventListener("input", function() {
-  this.style.height = "40px";
-  this.style.height = Math.min(this.scrollHeight, 100) + "px";
+$("chat-input").addEventListener("input", function () {
+  this.style.height = "";
+  this.style.height = Math.min(this.scrollHeight + 2, 120) + "px";
 });
 
-// ── Init ──────────────────────────────────────────────────
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// ── Início ────────────────────────────────────────────────
+function refreshAll(refresh = true) {
+  loadPortfolio(refresh);
+  refreshMemory(refresh);
+  if (_forward || $("res-page").classList.contains("active")) loadResults(refresh);
+}
 
-loadPortfolio();
-loadStatus();
-loadRecommendations();
+// A cada 5 min com o app aberto, e ao voltar para ele depois desse tempo
+setInterval(() => { if (CFG.ghToken && CFG.ghRepo) refreshAll(); }, POLL_MS);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && _memoryAt && Date.now() - _memoryAt > POLL_MS) refreshAll();
+});
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+refreshAll(false);
 </script>
 </body>
 </html>

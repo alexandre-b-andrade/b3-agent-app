@@ -1,6 +1,6 @@
 // Service Worker — B3 Agent PWA
 // Cache somente o app shell (HTML/JS/CSS). Dados são sempre buscados ao vivo.
-const CACHE = "b3agent-v16";
+const CACHE = "b3agent-v17";
 const SHELL = ["./", "./index.html"];
 
 self.addEventListener("install", e => {
@@ -33,4 +33,12 @@ self.addEventListener("fetch", e => {
       return resp;
     }).catch(() => caches.match(e.request))
   );
+});
+
+// Tocar na notificação traz o app para a frente
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list =>
+    list.length ? list[0].focus() : self.clients.openWindow("./index.html")
+  ));
 });
